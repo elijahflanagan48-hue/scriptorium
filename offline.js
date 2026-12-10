@@ -19,7 +19,7 @@ const Offline=(()=>{
     const t=TRS[id];if(!t)return T;
     for(const b of t.books){
       if(isPriv(id)){
-        T.push(()=>priv(`tr/${id}/${b}`),()=>priv(`align/${id}/${b}`),()=>priv(`nt/${id}/${b}`));
+        T.push(()=>priv(`tr/${id}/${b}`),()=>priv(`align/${id}/${b}`),...(NT_IDS.has(id)?[()=>priv(`nt/${id}/${b}`)]:[]));
         if(id==='BTI'||id==='NET')T.push(()=>priv(`ins/${id}/${b}`))}
       else{const n=BOOKS[BI[b]].chapters;for(let c=1;c<=n;c++)T.push(()=>pub(`data/trc/${id}/${b}/${c}.json`),()=>pub(`data/alc/${id}/${b}/${c}.json`))}}
     if(id==='BTI')T.push(()=>priv('ins/BTI/_front'));

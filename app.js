@@ -99,9 +99,11 @@ const refLabel=r=>`${bookRu(r.book)} ${r.ch}${r.v?':'+r.v:''}`;
 /* ---------- data ---------- */
 /* все части главы запрашиваются сразу и параллельно; текст показывается по мере готовности */
 const isPriv=id=>PRIV.test(`data/tr/${id}/x.json`);
+/* примечания (сноски) есть только у этих закрытых переводов — у остальных их не запрашиваем */
+const NT_IDS=new Set(['BTI','NET']);
 function chapterParts(book,ch){
   const ids=S.sel.filter(x=>x!=='ORIG'&&TRS[x]&&TRS[x].books.includes(book));
-  return{book,ids,o:J(`data/origc/${book}/${ch}.json`),t:ids.map(id=>isPriv(id)?J(`data/tr/${id}/${book}.json`):J(`data/trc/${id}/${book}/${ch}.json`).then(x=>x&&{[ch]:x})),a:ids.map(id=>isPriv(id)?Promise.all([J(`data/align/${id}/${book}.json`),J(`data/nt/${id}/${book}.json`).then(x=>{FNS[id+'|'+book]=x||{}}),(id==='BTI'||id==='NET')?J(`data/ins/${id}/${book}.json`).then(x=>{INS[id+'|'+book]=x||null}):0]).then(r=>r[0]):J(`data/alc/${id}/${book}/${ch}.json`).then(x=>x&&{[ch]:x}))};
+  return{book,ids,o:J(`data/origc/${book}/${ch}.json`),t:ids.map(id=>isPriv(id)?J(`data/tr/${id}/${book}.json`):J(`data/trc/${id}/${book}/${ch}.json`).then(x=>x&&{[ch]:x})),a:ids.map(id=>isPriv(id)?Promise.all([J(`data/align/${id}/${book}.json`),(NT_IDS.has(id)?J(`data/nt/${id}/${book}.json`):Promise.resolve(null)).then(x=>{FNS[id+'|'+book]=x||{}}),(id==='BTI'||id==='NET')?J(`data/ins/${id}/${book}.json`).then(x=>{INS[id+'|'+book]=x||null}):0]).then(r=>r[0]):J(`data/alc/${id}/${book}/${ch}.json`).then(x=>x&&{[ch]:x}))};
 }
 function buildChapter(book,ch,o,ids,T,A){
   const orig=o?o.chapters[ch]||{}:{},lang=o?o.lang:(BOOKS[BI[book]].testament==='NT'?'grc':'heb'),tr={},al={};
@@ -178,7 +180,7 @@ async function render(scrollV){
   setTimeout(()=>{if(t!==token)return;const i=BI[book],ids=P.ids.filter(id=>!isPriv(id));
     const adj=[];if(ch<BOOKS[i].chapters)adj.push([book,ch+1]);else if(BOOKS[i+1])adj.push([BOOKS[i+1].id,1]);
     if(ch>1)adj.push([book,ch-1]);else if(i>0)adj.push([BOOKS[i-1].id,BOOKS[i-1].chapters]);
-    adj.forEach(([b,c])=>{J(`data/origc/${b}/${c}.json`);ids.filter(id=>TRS[id]&&TRS[id].books.includes(b)).forEach(id=>{J(`data/trc/${id}/${b}/${c}.json`);J(`data/alc/${id}/${b}/${c}.json`)})});
+    adj.forEach(([b,c])=>{J(`data/origc/${b}/${c}.json`);ids.filter(id=>TRS[id]&&TRS[id].books.includes(b)&&!isPriv(id)).forEach(id=>{J(`data/trc/${id}/${b}/${c}.json`);J(`data/alc/${id}/${b}/${c}.json`)})});
     P.ids.filter(isPriv).forEach(id=>{const nb=BOOKS[i+1];if(nb&&TRS[id]&&TRS[id].books.includes(nb.id)&&ch>=BOOKS[i].chapters-2){J(`data/tr/${id}/${nb.id}.json`);J(`data/align/${id}/${nb.id}.json`)}})},400);
 }
 /* фоновая подгрузка только после того, как глава показана, и по очереди, чтобы не мешать тексту */
