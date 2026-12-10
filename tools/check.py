@@ -70,6 +70,38 @@ def check_data():
     if len(vs) > 1: warn('разные ?v= в index.html', vs)
 
 
+def check_versification(tids=('RST', 'KJV', 'BSB')):
+    """Сдвиг нумерации: стих перевода по словарю похож на соседний стих оригинала сильнее, чем на «свой».
+    Предупреждение для глав, где таких стихов 3 и больше (одиночные — обычно повторяющиеся фразы и списки имён)."""
+    idx = J(D + 'index.json')
+    for tid in tids:
+        p = f'{D}t2s/{tid}.json'
+        if not os.path.exists(p): continue
+        t2s = J(p); bad = collections.Counter()
+        def sim(text, ws):
+            S = {w[1] for w in ws if w[1]}; n = h = 0
+            for tok in text.split():
+                k = ''.join(c for c in tok.lower().replace('ё', 'е') if c.isalpha()); c = t2s.get(k)
+                if not c or len(k) < 4: continue
+                n += 1; h += any(x in S for x, _ in c[:3])
+            return h / n if n >= 3 else None
+        t = next(x for x in idx['translations'] if x['id'] == tid)
+        for b in t['books']:
+            tr = J(f'{D}tr/{tid}/{b}.json'); o = J(f'{D}orig/{b}.json')['chapters']
+            for c, vs in tr.items():
+                oc = o.get(c, {})
+                for v, x in vs.items():
+                    if not x.strip() or v not in oc: continue
+                    s0 = sim(x, oc[v])
+                    if s0 is None: continue
+                    nb = [sim(x, oc[str(int(v) + d)]) for d in (-1, 1) if str(int(v) + d) in oc]
+                    nb = [q for q in nb if q is not None]
+                    if nb and max(nb) >= 0.5 and max(nb) - s0 >= 0.3: bad[(b, c)] += 1
+        KNOWN = {'Phil 1', 'Num 2'}   # Флп 1:16–17 — другой порядок стихов в TR и SBLGNT; Числ 2 — однотипные списки
+        heavy = {f'{b} {c}': n for (b, c), n in bad.items() if n >= 3 and f'{b} {c}' not in KNOWN}
+        if heavy: warn(f'{tid}: похоже на сдвиг нумерации в главах', heavy)
+
+
 def check_browser():
     try:
         from playwright.sync_api import sync_playwright
@@ -114,7 +146,7 @@ def check_browser():
 
 
 if __name__ == '__main__':
-    t = time.time(); check_data(); print(f'данные проверены за {time.time() - t:.0f} с')
+    t = time.time(); check_data(); check_versification(); print(f'данные проверены за {time.time() - t:.0f} с')
     if '--no-browser' not in sys.argv: t = time.time(); check_browser(); print(f'сайт проверен за {time.time() - t:.0f} с')
     for w in WARN: print('⚠', w)
     for e in ERR[:200]: print('✗', e)

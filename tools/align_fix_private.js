@@ -20,7 +20,7 @@ function ruNum(n){if(['их','них','ими','ними'].includes(n))return'p'
   if(['мы','нас','нам','нами','вы','вас','вам','вами','они'].includes(n))return'p';return null}
 const NEG={ru:new Set(['не','ни','нет','нету']),en:new Set(['not','no','nor','neither','never'])};
 const CONJ={ru:new Set(['и','а','но']),en:new Set(['and','but'])};
-const PREP={ru:new Set('в во на к ко от из с со по для у о об при над под пред перед до за через чрез'.split(' ')),en:new Set('in into on unto to for from of with by at upon among'.split(' '))};
+const PREP={ru:new Set('в во на к ко от из с со по для у о об при над под пред перед до за через чрез'.split(' ')),en:new Set('in into on unto to for from with by at upon among'.split(' '))};
 const G_P1=new Set([2504,1473,1700,1691,3427,3165,3450,1698,2248,2249,2254,2257,1699,2251,1683]);
 const G_P2=new Set([4771,4675,4671,4571,5209,5210,5213,5216,4674,5212,4572]);
 const G_P3=new Set([846,848,1438,1565,3778,3739,3748,3588,2398,5129,5023,5124,5025,5026,5127,5128,5130,3592]);
@@ -86,12 +86,12 @@ function fix(lang,books){
         if(used.has(i2)&&!an.includes(i2))return;if(!best||dist<best[0])best=[dist,i2]});
       if(best){a[j]=best[1];used.add(best[1]);inc(fill?'pron_fill':'pron_relink')}}
     /* правило 7: предлог / «и» / the без пары -> еврейское слово соседа справа с такой приставкой (в карточке выделяется приставка) */
-    const kind=x=>x.prep?'R':(x.conj&&(x.n==='и'||x.n==='and'))?'C':x.art?'Td':null;
-    for(let j=0;j<a.length;j++){if(a[j]>=0||a0[j]>=0||!X[j].n)continue;const want=kind(X[j]);if(!want)continue;
-      for(const d of [1,2]){const jj=j+d;if(jj>=a.length||a[jj]<0)continue;const m2=ws[a[jj]][2]||'';if(!isHeb(m2))break;
+    const kind=x=>(x.prep||x.n==='как'||x.n==='подобно')?'R':['и','а','но','and','but'].includes(x.n)?'C':x.n==='ли'?'Ti':x.art?'Td':null;
+    for(let j=0;j<a.length;j++){if(a[j]>=0||!X[j].n)continue;const want=kind(X[j]);if(!want)continue;let seen=0;
+      for(const d of [1,2,3]){const jj=j+d;if(jj>=a.length||a[jj]<0)continue;const m2=ws[a[jj]][2]||'';if(!isHeb(m2))break;
         const nonS=hsegs(m2).filter(q=>q&&q[0]!=='S');
-        if(nonS.slice(0,-1).some(q=>q.startsWith(want))&&!a.some((q,qi)=>qi!==j&&q===a[jj]&&X[qi].n&&kind(X[qi])===want)){a[j]=a[jj];inc('prefix_fill')}
-        break}}
+        if(nonS.slice(0,-1).some(q=>q.startsWith(want))&&!a.some((q,qi)=>qi!==j&&q===a[jj]&&X[qi].n&&kind(X[qi])===want)){a[j]=a[jj];inc('prefix_fill');break}
+        if(++seen>=2)break}}
     const pos=new Map();a.forEach((i,j)=>{if(i>=0){if(!pos.has(i))pos.set(i,[]);pos.get(i).push(j)}});const moved=new Set();
     for(const [i,js] of [...pos]){if(js.length<2)continue;const g=[[js[0]]];
       for(const j of js.slice(1)){if(j-g[g.length-1][g[g.length-1].length-1]<=2)g[g.length-1].push(j);else g.push([j])}
@@ -105,6 +105,23 @@ function fix(lang,books){
         if(free.length){const jm=gr.reduce((s,j)=>s+j,0)/gr.length;const i2=free.reduce((p,q)=>Math.abs((jm+.5)/ch.length-(q+.5)/ws.length)<Math.abs((jm+.5)/ch.length-(p+.5)/ws.length)?q:p);
           gr.forEach(j=>a[j]=i2);moved.add(i2);st.dup_move=(st.dup_move||0)+gr.length;continue}
         gr.forEach(j=>{a[j]=-1;inc('dup')})}}
+    /* правило 8: «дыра» между привязанными соседями — единственное подходящее свободное слово (служебные слова и местоимения) */
+    const used8=new Set(a.filter(i=>i>=0));
+    for(let j=0;j<a.length;j++){const x=X[j];if(a[j]>=0||!x.n)continue;
+      let jl=null,jr=null;for(let q=j-1;q>=Math.max(0,j-3);q--)if(a[q]>=0){jl=q;break}for(let q=j+1;q<Math.min(a.length,j+4);q++)if(a[q]>=0){jr=q;break}
+      if(jl==null||jr==null)continue;const lo=Math.min(a[jl],a[jr]),hi=Math.max(a[jl],a[jr]);if(hi-lo>4)continue;
+      const ok8=w=>{const m=w[2]||'',h=isHeb(m),segs=h?hsegs(m).filter(q=>q&&q[0]!=='S'):[];
+        if(x.neg)return negOk(w);
+        if(['и','а','но','или','and','but','or'].includes(x.n))return h?segs.some(q=>q[0]==='C'):m[0]==='C';
+        if(x.prep)return h?segs.some(q=>q[0]==='R'):m[0]==='P';
+        if(x.pron!=null)return pronOk(w,x.pron,x.subj,true,x.nom,x.nm);return false};
+      const cand=[];for(let i=lo+1;i<hi;i++)if(!used8.has(i)&&ok8(ws[i]))cand.push(i);
+      if(cand.length===1){a[j]=cand[0];used8.add(cand[0]);inc('gap_fill')}}
+    /* правило 9: «он, я, они…» без пары -> глагол того же лица и числа у соседнего слова (до 3 слов) */
+    for(let j=0;j<a.length;j++){const x=X[j];if(a[j]>=0||!x.n||!x.subj)continue;
+      const qs=[];for(let q=Math.max(0,j-2);q<Math.min(a.length,j+4);q++)if(q!==j)qs.push(q);qs.sort((p,q)=>Math.abs(p-j)-Math.abs(q-j));
+      for(const q of qs){if(a[q]<0)continue;const w=ws[a[q]],m=w[2]||'';const isv=isHeb(m)?hcore(m)[0]==='V':m[0]==='V';
+        if(isv&&pronOk(w,x.pron,true,true,x.nom,x.nm)){a[j]=a[q];inc('subj_fill');break}}}
     if(a.some((x,q)=>x!==a0[q]))changed.add(b)});
   /* словарь «слово -> Стронг» для поиска (как tools/t2s.py) */
   const t2=new Map();
@@ -128,7 +145,7 @@ async function run(ids,opt={}){const log=(...a)=>{console.log('[align-fix]',...a
     const r=fix(lang,books);for(const b in books)if(JSON.stringify(books[b].al)!==books[b].cur&&!r.changed.includes(b))r.changed.push(b);log(id,JSON.stringify(r.st),'изменено книг',r.changed.length);rep[id]=r.st;
     if(opt.dry)continue;
     for(const b of r.changed){if(!(await pget('bak/align/'+id+'/'+b)))await pput('bak/align/'+id+'/'+b,books[b].raw);await pput('align/'+id+'/'+b,books[b].al)}
-    const t2=JSON.stringify(r.t2s);if(t2.length<19e5)await pput('t2s/'+id,t2);
+    const t2=JSON.stringify(r.t2s);if(t2.length<19e5)await pput('t2s/'+id+'/all',t2);
     log(id,'записано')}
   try{localStorage.setItem('adfontes.pv','');if(root.Sync)await Sync.pdrop(['align/','t2s/'])}catch(e){}
   return rep}

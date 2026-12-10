@@ -7,6 +7,8 @@
 соседнего слова. Правила ниже убирают такие связи (слово становится «без отдельного слова в оригинале»), а для
 местоимений по возможности находят верное слово (суффикс -ֵנוּ, μου, σου, αὐτοῦ и т. п.).
 
+Правила 7–9 настроены по эталонной разметке 300 стихов (tools/gold): 7 — предлог/«и»/«а»/«но»/«как»/«ли» -> слово соседа с такой
+приставкой; 8 — «дыра» между привязанными соседями с единственным подходящим свободным словом; 9 — «он, я, они…» -> глагол соседа.
 Правила (для каждого стиха); правило 6 — заполнение: местоимение без пары привязывается к окончанию/местоимению/глаголу
 рядом с соседним словом (лицо и число должны совпасть).
 Правила (для каждого стиха):
@@ -43,7 +45,7 @@ EN_PRON = {'i': 1, 'me': 1, 'my': 1, 'mine': 1, 'myself': 1, 'we': 1, 'us': 1, '
            'they': 3, 'them': 3, 'their': 3, 'theirs': 3, 'themselves': 3}
 EN_SUBJ = {'i', 'we', 'thou', 'ye', 'you', 'he', 'she', 'it', 'they'}
 PREP_RU = set('в во на к ко от из с со по для у о об при над под пред перед до за через чрез'.split())
-PREP_EN = set('in into on unto to for from of with by at upon among'.split())
+PREP_EN = set('in into on unto to for from with by at upon among'.split())   # «of» — обычно сопряжённая форма, без слова
 NEG_RU, NEG_EN = {'не', 'ни', 'нет', 'нету'}, {'not', 'no', 'nor', 'neither', 'never', "n't"}
 CONJ_RU, CONJ_EN = {'и', 'а', 'но'}, {'and', 'but'}
 # ---------- слова оригинала ----------
@@ -226,12 +228,14 @@ def run(tid):
                     if best: a[j] = best[1]; used.add(best[1]); st['pron_fill' if fill else 'pron_relink'] += 1
                 # правило 7: предлог / «и» / the без пары -> еврейское слово соседа, если у него есть такая приставка
                 # («В начале» -> בְּרֵאשִׁית: в карточке выделяется приставка בְּ). Только иврит, сосед справа (через 1 слово).
-                kind = lambda x: 'R' if x.get('prep') else 'C' if x.get('conj') and x['n'] in ('и', 'and') else 'Td' if x.get('art') else None
+                kind = lambda x: ('R' if x.get('prep') or x['n'] in ('как', 'подобно') else
+                                  'C' if x['n'] in ('и', 'а', 'но', 'and', 'but') else 'Ti' if x['n'] == 'ли' else 'Td' if x.get('art') else None)
                 for j in range(len(a)):
-                    if a[j] >= 0 or a0[j] >= 0 or not I[j]: continue
+                    if a[j] >= 0 or not I[j]: continue
                     want = kind(I[j])
                     if not want: continue
-                    for d in (1, 2):
+                    seen = 0
+                    for d in (1, 2, 3):          # первые два связанных соседа справа
                         jj = j + d
                         if jj >= len(a) or a[jj] < 0: continue
                         m2 = ws[a[jj]][2] or ''
@@ -239,8 +243,9 @@ def run(tid):
                         nonS = [q for q in hsegs(m2) if q and q[0] != 'S']
                         if any(q.startswith(want) for q in nonS[:-1]) and not any(
                                 q != j and a[q] == a[jj] and I[q] and kind(I[q]) == want for q in range(len(a))):
-                            a[j] = a[jj]; st['prefix_fill'] += 1
-                        break
+                            a[j] = a[jj]; st['prefix_fill'] += 1; break
+                        seen += 1
+                        if seen >= 2: break
                 # одно слово оригинала — один связный кусок перевода
                 pos = collections.defaultdict(list)
                 for j, i in enumerate(a):
@@ -271,6 +276,41 @@ def run(tid):
                             for j in g: a[j] = i2
                             moved.add(i2); st['dup_move'] += len(g); continue
                         for j in g: a[j] = -1; st['dup'] += 1
+                # правило 8: «дыра» между соседями. Слово без пары, слева и справа (до 3 слов) есть привязанные соседи;
+                # между их словами оригинала ровно одно свободное слово подходящего вида — привязываем к нему.
+                used8 = {i for i in a if i >= 0}
+                for j in range(len(a)):
+                    if a[j] >= 0 or not I[j] or not I[j].get('n'): continue
+                    x = I[j]
+                    jl = next((q for q in range(j - 1, max(-1, j - 4), -1) if a[q] >= 0), None)
+                    jr = next((q for q in range(j + 1, min(len(a), j + 4)) if a[q] >= 0), None)
+                    if jl is None or jr is None: continue
+                    lo, hi = sorted((a[jl], a[jr]))
+                    if hi - lo > 4: continue
+                    def ok8(w):
+                        m = w[2] or ''; h = is_heb(m); core = hcore(m) if h else m[:2]
+                        if x.get('neg'): return neg_ok(w)
+                        segs = [q for q in hsegs(m) if q and q[0] != 'S'] if h else []
+                        if x['n'] in ('и', 'а', 'но', 'или', 'and', 'but', 'or'): return (any(q[:1] == 'C' for q in segs) if h else m[:1] == 'C')
+                        if x.get('prep'): return (any(q[:1] == 'R' for q in segs) if h else m[:1] == 'P')
+                        if x.get('pron') is not None: return pron_ok(w, x['pron'], x['subj'], True, x.get('nom'), x.get('nm'))
+                        if lang == 'ru' and x.get('c') in ('N', 'A', 'V'):
+                            oc = ocls(m)
+                            return oc in ('N', 'A', 'V') and ((x['c'] == 'V') == (oc == 'V'))
+                        return False
+                    cand = [i for i in range(lo + 1, hi) if i not in used8 and ok8(ws[i])]
+                    if len(cand) == 1: a[j] = cand[0]; used8.add(cand[0]); st['gap_fill'] += 1
+                # правило 9: подлежащее-местоимение («он», «я», «они»…) без пары -> глагол того же лица и числа,
+                # к которому привязано соседнее слово перевода (до 3 слов): «он не может» -> יוּכַל
+                for j in range(len(a)):
+                    x = I[j]
+                    if a[j] >= 0 or not x or not x.get('subj'): continue
+                    for q in sorted(range(max(0, j - 2), min(len(a), j + 4)), key=lambda q: abs(q - j)):
+                        if q == j or a[q] < 0: continue
+                        w = ws[a[q]]; m = w[2] or ''
+                        isv = (hcore(m)[:1] == 'V') if is_heb(m) else (m[:1] == 'V')
+                        if isv and pron_ok(w, x['pron'], True, True, x.get('nom'), x.get('nm')):
+                            a[j] = a[q]; st['subj_fill'] += 1; break
                 if a != a0: changed = True; vs_al = al.setdefault(c, {}); vs_al[v] = a
         if changed:
             json.dump(al, open(f'{D}align/{tid}/{bid}.json', 'w', encoding='utf-8'), separators=(',', ':'))

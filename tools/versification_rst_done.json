@@ -1,0 +1,14 @@
+{
+ "исправлено": [
+  "1Chr 12",
+  "1Kgs 22",
+  "Isa 64",
+  "Neh 7",
+  "Prov 13",
+  "Prov 18",
+  "Ps 142",
+  "Ps 90",
+  "Song 1"
+ ],
+ "см.": "tools/fix_versification_rst.py"
+}
