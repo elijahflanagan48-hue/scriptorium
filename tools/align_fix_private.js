@@ -20,6 +20,7 @@ function ruNum(n){if(['их','них','ими','ними'].includes(n))return'p'
   if(['мы','нас','нам','нами','вы','вас','вам','вами','они'].includes(n))return'p';return null}
 const NEG={ru:new Set(['не','ни','нет','нету']),en:new Set(['not','no','nor','neither','never'])};
 const CONJ={ru:new Set(['и','а','но']),en:new Set(['and','but'])};
+const PREP={ru:new Set('в во на к ко от из с со по для у о об при над под пред перед до за через чрез'.split(' ')),en:new Set('in into on unto to for from of with by at upon among'.split(' '))};
 const G_P1=new Set([2504,1473,1700,1691,3427,3165,3450,1698,2248,2249,2254,2257,1699,2251,1683]);
 const G_P2=new Set([4771,4675,4671,4571,5209,5210,5213,5216,4674,5212,4572]);
 const G_P3=new Set([846,848,1438,1565,3778,3739,3748,3588,2398,5129,5023,5124,5025,5026,5127,5128,5130,3592]);
@@ -56,8 +57,8 @@ const negOk=w=>{const k=num(w[1]),m=w[2]||'';return isHeb(m)?(H_NEG.has(k)||hcor
 const conjOk=w=>{const k=num(w[1]),m=w[2]||'';return isHeb(m)?(hsegs(m).some(s=>s[0]==='C')||H_CONJ.has(k)):(G_CONJ.has(k)||m[0]==='C')};
 const norm=c=>c.replace(/^[^\p{L}\p{N}_]+|[^\p{L}\p{N}_]+$/gu,'').toLowerCase().replace(/’/g,"'").replace(/ё/g,'е');
 function info(c,lang){const n=norm(c);if(!n)return null;
-  if(lang==='ru'){const r=RU_PRON[n];return{n,pron:r?r[0]:null,subj:!!(r&&r[1]),nom:r?!!r[1]:null,nm:r?ruNum(n):null,neg:NEG.ru.has(n),conj:CONJ.ru.has(n)}}
-  const p=EN_PRON[n];return{n,pron:p===undefined?null:p,subj:EN_SUBJ.has(n),nom:(n==='you'||n==='it'||n==='her')?null:EN_SUBJ.has(n),nm:EN_NUM[n]||null,neg:NEG.en.has(n),conj:CONJ.en.has(n)}}
+  if(lang==='ru'){const r=RU_PRON[n];return{n,pron:r?r[0]:null,subj:!!(r&&r[1]),nom:r?!!r[1]:null,nm:r?ruNum(n):null,neg:NEG.ru.has(n),conj:CONJ.ru.has(n),prep:PREP.ru.has(n)}}
+  const p=EN_PRON[n];return{n,pron:p===undefined?null:p,subj:EN_SUBJ.has(n),nom:(n==='you'||n==='it'||n==='her')?null:EN_SUBJ.has(n),nm:EN_NUM[n]||null,neg:NEG.en.has(n),conj:CONJ.en.has(n),prep:PREP.en.has(n),art:n==='the'}}
 /* books: {Книга:{tr:{глава:{стих:текст}}, al:{глава:{стих:[...]}}, orig:{глава:{стих:[[форма,Стронг,морф],...]}}}} — al меняется на месте */
 function fix(lang,books){
   const st={},inc=k=>st[k]=(st[k]||0)+1,cl=new Map(),ck=new Map(),clk=new Map(),I=new Map();
@@ -84,6 +85,13 @@ function fix(lang,books){
       ws.forEach((w2,i2)=>{const dist=Math.min(...an.map(q=>Math.abs(i2-q)));if(dist>(fill?2:3)||!pronOk(w2,x.pron,x.subj,true,x.nom,x.nm))return;
         if(used.has(i2)&&!an.includes(i2))return;if(!best||dist<best[0])best=[dist,i2]});
       if(best){a[j]=best[1];used.add(best[1]);inc(fill?'pron_fill':'pron_relink')}}
+    /* правило 7: предлог / «и» / the без пары -> еврейское слово соседа справа с такой приставкой (в карточке выделяется приставка) */
+    const kind=x=>x.prep?'R':(x.conj&&(x.n==='и'||x.n==='and'))?'C':x.art?'Td':null;
+    for(let j=0;j<a.length;j++){if(a[j]>=0||a0[j]>=0||!X[j].n)continue;const want=kind(X[j]);if(!want)continue;
+      for(const d of [1,2]){const jj=j+d;if(jj>=a.length||a[jj]<0)continue;const m2=ws[a[jj]][2]||'';if(!isHeb(m2))break;
+        const nonS=hsegs(m2).filter(q=>q&&q[0]!=='S');
+        if(nonS.slice(0,-1).some(q=>q.startsWith(want))&&!a.some((q,qi)=>qi!==j&&q===a[jj]&&X[qi].n&&kind(X[qi])===want)){a[j]=a[jj];inc('prefix_fill')}
+        break}}
     const pos=new Map();a.forEach((i,j)=>{if(i>=0){if(!pos.has(i))pos.set(i,[]);pos.get(i).push(j)}});const moved=new Set();
     for(const [i,js] of [...pos]){if(js.length<2)continue;const g=[[js[0]]];
       for(const j of js.slice(1)){if(j-g[g.length-1][g[g.length-1].length-1]<=2)g[g.length-1].push(j);else g.push([j])}

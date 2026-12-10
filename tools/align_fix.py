@@ -42,6 +42,8 @@ EN_PRON = {'i': 1, 'me': 1, 'my': 1, 'mine': 1, 'myself': 1, 'we': 1, 'us': 1, '
            'he': 3, 'him': 3, 'his': 3, 'himself': 3, 'she': 3, 'her': 3, 'hers': 3, 'herself': 3, 'it': 3, 'its': 3, 'itself': 3,
            'they': 3, 'them': 3, 'their': 3, 'theirs': 3, 'themselves': 3}
 EN_SUBJ = {'i', 'we', 'thou', 'ye', 'you', 'he', 'she', 'it', 'they'}
+PREP_RU = set('в во на к ко от из с со по для у о об при над под пред перед до за через чрез'.split())
+PREP_EN = set('in into on unto to for from of with by at upon among'.split())
 NEG_RU, NEG_EN = {'не', 'ни', 'нет', 'нету'}, {'not', 'no', 'nor', 'neither', 'never', "n't"}
 CONJ_RU, CONJ_EN = {'и', 'а', 'но'}, {'and', 'but'}
 # ---------- слова оригинала ----------
@@ -143,11 +145,11 @@ def tok_info(chunk, lang):
         nom = n in RU_SUBJ   # я, ты, он, мы, вы, они — именительный
         nm = RU_NUM_F[n] if n in RU_NUM_F else RU_NUM_L.get(l) if pron is not None else None
         if n in ('его', 'него', 'ему', 'нему', 'нем', 'нём', 'ее', 'её', 'нее', 'неё', 'ей', 'ней'): nm = 's'
-        return dict(n=n, l=l, c=c, pron=pron, subj=subj, nom=nom, nm=nm, neg=n in NEG_RU, conj=n in CONJ_RU)
+        return dict(n=n, l=l, c=c, pron=pron, subj=subj, nom=nom, nm=nm, neg=n in NEG_RU, conj=n in CONJ_RU, prep=n in PREP_RU)
     l = L.lemma(n, 'en')
     pron = EN_PRON.get(n)
     nom = None if n in ('you', 'it', 'her') else (n in EN_SUBJ)
-    return dict(n=n, l=l, c=None, pron=pron, subj=n in EN_SUBJ, nom=nom, nm=EN_NUM.get(n), neg=n in NEG_EN, conj=n in CONJ_EN)
+    return dict(n=n, l=l, c=None, pron=pron, subj=n in EN_SUBJ, nom=nom, nm=EN_NUM.get(n), neg=n in NEG_EN, conj=n in CONJ_EN, prep=n in PREP_EN, art=n == 'the')
 
 # ---------- основной проход ----------
 def run(tid):
@@ -222,6 +224,23 @@ def run(tid):
                         if i2 in used and i2 not in anchors: continue
                         if best is None or dist < best[0]: best = (dist, i2)
                     if best: a[j] = best[1]; used.add(best[1]); st['pron_fill' if fill else 'pron_relink'] += 1
+                # правило 7: предлог / «и» / the без пары -> еврейское слово соседа, если у него есть такая приставка
+                # («В начале» -> בְּרֵאשִׁית: в карточке выделяется приставка בְּ). Только иврит, сосед справа (через 1 слово).
+                kind = lambda x: 'R' if x.get('prep') else 'C' if x.get('conj') and x['n'] in ('и', 'and') else 'Td' if x.get('art') else None
+                for j in range(len(a)):
+                    if a[j] >= 0 or a0[j] >= 0 or not I[j]: continue
+                    want = kind(I[j])
+                    if not want: continue
+                    for d in (1, 2):
+                        jj = j + d
+                        if jj >= len(a) or a[jj] < 0: continue
+                        m2 = ws[a[jj]][2] or ''
+                        if not is_heb(m2): break
+                        nonS = [q for q in hsegs(m2) if q and q[0] != 'S']
+                        if any(q.startswith(want) for q in nonS[:-1]) and not any(
+                                q != j and a[q] == a[jj] and I[q] and kind(I[q]) == want for q in range(len(a))):
+                            a[j] = a[jj]; st['prefix_fill'] += 1
+                        break
                 # одно слово оригинала — один связный кусок перевода
                 pos = collections.defaultdict(list)
                 for j, i in enumerate(a):

@@ -1125,3 +1125,9 @@ html.ipad #side .chs{grid-template-columns:repeat(6,minmax(0,1fr))}
 .chnav-ext button{margin:6px 6px 0 0;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;font-weight:700;color:inherit}
 .chnav-ext button:hover{border-color:var(--accent)}.chnav-ext small{display:block;opacity:.7;margin-top:6px}
 .layout-R .chnav-ext{width:min(var(--rw,700px),100%)}
+/* части еврейского слова в карточке: нажатое слово перевода → окончание/приставка */
+.sg-aff{opacity:.55}.sg-hi{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:4px;padding:0 1px}
+.segcap{margin:6px 0 2px;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--accent) 9%,transparent);font-size:14px;line-height:1.45}
+.segcap .he{font-family:'Frank Ruhl Libre',serif;font-size:18px;color:var(--accent)}
+.ibox .f.he{font-size:28px;line-height:1.5}.ibox .f.he .sg-hi{padding:0 3px;border-radius:6px}
+.pop .segcap,#pop .segcap{font-size:13px;margin-top:6px}

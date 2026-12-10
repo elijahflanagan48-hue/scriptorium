@@ -293,7 +293,8 @@ async function popWord(anchor,wd,isH,note){
   const [surf,k,m]=wd;const dm=decode(isH?'H':'G',m);const lx=k?await lexOf(k):null;const rg=k?(await rugl())[k]:null;if(!anchor.matches(':hover'))return;
   const pop=$('#pop');
   pop.dataset.kind='';pop.innerHTML=`<div class="lm ${isH?'he':'gr'}">${esc(lx?lx.lemma:surf)}</div><div class="meta">${lx?esc(lx.tr)+' · ':''}${esc(dm.pos||'')}${dm.detail?' · '+esc(dm.detail):''}</div>`+
-    (rg?`<div class="gl rug">${esc(rg)}</div>`:'')+(lx?`<div class="gl${rg?' en':''}">${esc(lx.gloss)}</div>`:'')+(k&&OCC&&OCC[k]?`<div class="cnt">${OCC[k].length} употр. в оригинале · клик — статья</div>`:'')+(note?`<div class="auto">${note}</div>`:'');
+    (rg?`<div class="gl rug">${esc(rg)}</div>`:'')+(lx?`<div class="gl${rg?' en':''}">${esc(lx.gloss)}</div>`:'')+(k&&OCC&&OCC[k]?`<div class="cnt">${OCC[k].length} употр. в оригинале · клик — статья</div>`:'')+(note?`<div class="auto">${note}</div>`:'')+
+    (()=>{const g=isH&&anchor.classList.contains('tw')?segInfo(wd,anchor.textContent):null;return g&&g.cap?`<div class="segcap">${esc(g.cap)} <span class="he" lang="he">${esc(g.parts[g.hi])}</span></div>`:''})();
   pop.hidden=false;const r=anchor.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
   let x=Math.min(Math.max(8,r.left+r.width/2-pw/2),innerWidth-pw-8),y=r.bottom+8;if(y+ph>innerHeight-8)y=r.top-ph-8;
   pop.style.left=x+'px';pop.style.top=y+'px';
@@ -393,10 +394,31 @@ function fillLex(){ // словарь пришёл после открытия: 
   const t=$('.trl b',$('.ihero'));if(t)t.textContent=Speech.tr(lx.lemma,I.isH);
   if(I.tab==='a'){const sc=$('#inspector').scrollTop;tabArticle();$('#inspector').scrollTop=sc}
 }
+/* Какая часть еврейского слова переводит нажатое слово: окончание (наш, его…), приставка-предлог, союз ו, артикль.
+   wd[3] — позиции разрезов между морфемами (tools/heb_segments.py), части идут как сегменты морфологии. */
+const SEG_PRON=new Set('я меня мне мной мною мой моя мое моё мои моего моей моему моим моих моими моем моём ты тебя тебе тобой тобою твой твоя твое твоё твои твоего твоей твоему твоим твоих твоими твоем он его него ему нему им ним нем нём она ее её нее неё ей ней ею нею оно мы нас нам нами наш наша наше наши нашего нашей нашему нашим наших нашими нашем вы вас вам вами ваш ваша ваше ваши вашего вашей вашему вашим ваших вашими вашем они их них ими ними свой своя свое своё свои своего своей своему своим своих своими своем своём себя себе собой собою i me my mine we us our ours thou thee thy thine you ye your yours he him his she her hers it its they them their theirs'.split(' '));
+const SEG_PREP=new Set('в во на к ко от из с со по для у о об при над под пред перед до за через чрез in into on unto to for from of with by at upon among'.split(' '));
+const SEG_SP={'1cs':'мой, меня','1cp':'наш, нас','2ms':'твой, тебя (м.)','2fs':'твой, тебя (ж.)','2mp':'ваш, вас (м.)','2fp':'ваш, вас (ж.)','3ms':'его, него','3fs':'её, неё','3mp':'их, них (м.)','3fp':'их, них (ж.)'};
+const SEG_R={'ב':'в, на, через','ל':'к, для','כ':'как, подобно','מ':'из, от'};
+function segInfo(wd,tok){
+  const m=wd[2]||'',cuts=wd[3];if(!cuts||!/^[HA][^ ]/.test(m))return null;
+  const ms=m.slice(1).split('/'),f=wd[0],pos=[0,...cuts,f.length],parts=ms.map((_,i)=>f.slice(pos[i],pos[i+1]));if(parts.length!==ms.length)return null;
+  const n=(tok||'').toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}]/gu,'');
+  const core=ms.map((x,i)=>x[0]!=='S'?i:-1).filter(i=>i>=0).pop();let hi=core,cap='';
+  const sp=ms.findIndex(x=>x.startsWith('Sp')),r=ms.findIndex((x,i)=>x[0]==='R'&&i!==core),c=ms.findIndex((x,i)=>x[0]==='C'&&i!==core),art=ms.findIndex((x,i)=>x.startsWith('Td')&&i!==core);
+  const letter=i=>(parts[i].match(/[\u05D0-\u05EA]/)||[''])[0];
+  if(SEG_PRON.has(n)&&sp>=0){hi=sp;cap=`окончание: ${SEG_SP[ms[sp].slice(2,5)]||'местоимение'}`}
+  else if(SEG_PREP.has(n)&&r>=0){hi=r;cap=`приставка-предлог${SEG_R[letter(r)]?' «'+SEG_R[letter(r)]+'»':''}`}
+  else if((n==='и'||n==='and'||n==='а'||n==='но'||n==='but')&&c>=0){hi=c;cap='приставка ו — союз «и»'}
+  else if(n==='the'&&art>=0){hi=art;cap='приставка ה — артикль'}
+  return{parts,hi,cap,core}}
+function segHTML(wd,tok){const g=segInfo(wd,tok);if(!g)return esc(wd[0]);
+  return g.parts.map((p,i)=>`<span class="sg${i===g.hi&&g.cap?' sg-hi':''}${i!==g.core&&!(i===g.hi&&g.cap)?' sg-aff':''}">${esc(p)}</span>`).join('')}
 function tabArticle(){
   const {wd,isH,k,dm,lx,ctx}=INSP;let h='';
   if(ctx&&ctx.missing)h+=`<div class="ibox warm">${missHTML(ctx.missing,true)}<div class="hint" style="margin-top:6px">Ниже — слово оригинала, рядом с которым оно стоит.</div></div>`;
-  h+=`<div class="ih" style="margin-top:6px">Эта форма${ctx?' · '+esc(bookAb(ctx.ref.split('.')[0]))+' '+ctx.ref.split('.')[1]+':'+ctx.ref.split('.')[2]:''}</div><div class="ibox"><span class="f ${isH?'he':'gr'}">${esc(wd[0])}</span> <button class="say1" data-say="t" data-w="form" title="Прочитать эту форму">🔊</button> — ${esc(dm.pos||'')}${dm.detail?', '+esc(dm.detail):''}<div class="trl" style="margin:4px 0">читается: <b>${esc(Speech.tr(wd[0],isH))}</b></div>`;
+  h+=`<div class="ih" style="margin-top:6px">Эта форма${ctx?' · '+esc(bookAb(ctx.ref.split('.')[0]))+' '+ctx.ref.split('.')[1]+':'+ctx.ref.split('.')[2]:''}</div><div class="ibox"><span class="f ${isH?'he':'gr'}">${isH&&ctx?segHTML(wd,ctx.tok):esc(wd[0])}</span> <button class="say1" data-say="t" data-w="form" title="Прочитать эту форму">🔊</button> — ${esc(dm.pos||'')}${dm.detail?', '+esc(dm.detail):''}<div class="trl" style="margin:4px 0">читается: <b>${esc(Speech.tr(wd[0],isH))}</b></div>`;
+  {const g=isH&&ctx&&ctx.tok?segInfo(wd,ctx.tok):null;if(g&&g.cap)h+=`<div class="segcap">«${esc(ctx.tok.replace(/[^\p{L}\p{N}-]/gu,''))}» — это ${esc(g.cap)} <span class="he" lang="he">${esc(g.parts[g.hi])}</span></div>`}
   (dm.prefix||[]).forEach(p=>h+=`<div>приставка: ${esc(p)}</div>`);(dm.suffix||[]).forEach(p=>h+=`<div>${esc(p)}</div>`);
   if(ctx){const by={};$$(`[data-ref="${ctx.ref}"] .tw[data-a="${ctx.i}"]`).forEach(x=>{(by[x.dataset.t]=by[x.dataset.t]||[]).push(x.textContent)});
     const keys=Object.keys(by);if(keys.length)h+=`<div style="margin-top:6px">`+keys.map(t=>`<b>${esc(shortName(t))}</b>: «${esc(by[t].join(' '))}»`).join(' · ')+`</div>`}
@@ -456,7 +478,7 @@ document.addEventListener('click',async e=>{
   const act=t.closest('[data-act]');if(act){if(act.dataset.act==='texts')textsSheet();return}
   const fnEl=t.closest('.fn');if(fnEl){fnShow(fnEl);return}
   const w=t.closest('.w');if(w&&w.dataset.k!==undefined){const ref=refOf(w);inspect([w.textContent,w.dataset.k,w.dataset.m],!!w.closest('.heb'),ref?`[data-ref="${ref}"] .w[data-i="${w.dataset.i}"]`:null,ref?{ref,i:w.dataset.i}:null);return}
-  const tw=t.closest('.tw');if(tw){const wd=origWord(tw),ref=refOf(tw);if(wd)inspect(wd,CUR.lang==='heb',`[data-ref="${ref}"] .w[data-i="${tw.dataset.a}"]`,{ref,i:tw.dataset.a});return}
+  const tw=t.closest('.tw');if(tw){const wd=origWord(tw),ref=refOf(tw);if(wd)inspect(wd,CUR.lang==='heb',`[data-ref="${ref}"] .w[data-i="${tw.dataset.a}"]`,{ref,i:tw.dataset.a,tok:tw.textContent,t:tw.dataset.t});return}
   /* слово перевода без пары в оригинале: показываем только пояснение (НЕ статью соседнего слова);
      статью соседнего слова можно открыть отдельной кнопкой */
   const t0=t.closest('.tw0');if(t0){const m=missInfo(t0);MISS=m;INSP=null;
