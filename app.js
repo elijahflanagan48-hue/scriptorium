@@ -367,7 +367,9 @@ document.addEventListener('mouseout',e=>{if(e.target.closest&&e.target.closest('
 const clean=s=>s.toLowerCase().replace(/[.,;:!?«»"“”‘’()\[\]—–·]/g,'').trim();
 function placeholder(){$('#inspBody').innerHTML=`<div class="insp-empty"><b>Статья слова</b>Нажми на слово оригинала или перевода — здесь появятся разбор формы, значения, места употребления и то, как слово передано в переводах.</div>`}
 const icolMode=()=>!isM()&&innerWidth>=1100&&S.sec==='read'&&S.layout==='R';
-function openInsp(){const el=$('#inspector'),was=el.classList.contains('open');el.classList.add('open');if(isM())document.body.classList.add('insp-open');if(icolMode()){if(!document.body.classList.contains('icol'))el.scrollTop=0;document.body.classList.add('icol')}if(isM()){if(!was){el.scrollTop=0;Sheet.to('half')}const t=LASTTAP&&LASTTAP.isConnected&&!LASTTAP.closest('.pbody')?LASTTAP.getBoundingClientRect():null;if(t&&t.bottom>innerHeight*.44)scrollBy({top:t.top-innerHeight*.22,behavior:'smooth'});LASTTAP=null;lockScroll('insp')}}
+function openInsp(){const el=$('#inspector'),was=el.classList.contains('open');
+  /* планшет/узкое окно: после того как текст отодвинулся, нажатое слово должно остаться на виду */
+  if(!isM()&&innerWidth>=900&&innerWidth<1100&&!was)setTimeout(()=>{const t=LASTTAP&&LASTTAP.isConnected?LASTTAP.getBoundingClientRect():null;if(t&&(t.top<70||t.bottom>innerHeight-20))LASTTAP.scrollIntoView({block:'center',behavior:'smooth'})},340);el.classList.add('open');if(isM())document.body.classList.add('insp-open');if(icolMode()){if(!document.body.classList.contains('icol'))el.scrollTop=0;document.body.classList.add('icol')}if(isM()){if(!was){el.scrollTop=0;Sheet.to('half')}const t=LASTTAP&&LASTTAP.isConnected&&!LASTTAP.closest('.pbody')?LASTTAP.getBoundingClientRect():null;if(t&&t.bottom>innerHeight*.44)scrollBy({top:t.top-innerHeight*.22,behavior:'smooth'});LASTTAP=null;lockScroll('insp')}}
 const inspOverlay=()=>isM()||innerWidth<1100||S.sec!=='read';
 /* карточка слова без затемнения: закрывается нажатием мимо неё */
 document.addEventListener('click',e=>{const el=$('#inspector');if(!el.classList.contains('open')||!inspOverlay())return;

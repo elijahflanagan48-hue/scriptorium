@@ -1131,3 +1131,8 @@ html.ipad #side .chs{grid-template-columns:repeat(6,minmax(0,1fr))}
 .segcap .he{font-family:'Frank Ruhl Libre',serif;font-size:18px;color:var(--accent)}
 .ibox .f.he{font-size:28px;line-height:1.5}.ibox .f.he .sg-hi{padding:0 3px;border-radius:6px}
 .pop .segcap,#pop .segcap{font-size:13px;margin-top:6px}
+/* iPad Pro вертикально и узкое окно (900–1099): карточка слова не закрывает текст — колонка текста отодвигается влево */
+@media(min-width:900px) and (max-width:1099px){
+  body.sec-read #stage{transition:padding-right .3s var(--ease)}
+  body.sec-read:not(.insp-open):has(#inspector.open) #stage{padding-right:min(444px,46vw)}
+}
