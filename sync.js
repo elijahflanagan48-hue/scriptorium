@@ -35,13 +35,13 @@ const Sync=(()=>{
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)syncNow()});
   }
   const ensureTs=()=>{
-    for(const [t,store] of [['h','hl'],['n','notes'],['w','wnotes']])for(const k in S[store]||{}){const key=t+':'+k;if(!S.ts[key])S.ts[key]=1}
+    for(const [t,store] of [['h','hl'],['n','notes'],['w','wnotes'],['f','fix']])for(const k in S[store]||{}){const key=t+':'+k;if(!S.ts[key])S.ts[key]=1}
   };
-  const payload=()=>({v:1,hl:S.hl,notes:S.notes,wnotes:S.wnotes||{},ts:S.ts,sts:S.sts||0,
+  const payload=()=>({v:1,hl:S.hl,notes:S.notes,wnotes:S.wnotes||{},fix:S.fix||{},ts:S.ts,sts:S.sts||0,
     settings:{layout:S.layout,theme:S.theme,tAuto:S.tAuto||'',tDay:S.tDay,tNight:S.tNight,sel:S.sel,last:S.last,recent:S.recent,goal:S.goal,anim:S.anim,rd:S.rd||{},lrate:S.lrate||1,side:S.side!==false,noImm:!!S.noImm,calm:!!S.calm,lampOff:!!S.lampOff,rpos:S.rpos||{},plans:S.plans||{},bpos:S.bpos||{},rtxt:S.rtxt||{},rjust:S.rjust!==false,rnum:S.rnum!==false,best:S.bestStreak||0,celebrated:S.celebrated||''},days:S.days||{}});
   function merge(R){
-    let changed=false;const map={h:'hl',n:'notes',w:'wnotes'};
-    if(!S.wnotes)S.wnotes={};
+    let changed=false;const map={h:'hl',n:'notes',w:'wnotes',f:'fix'};
+    if(!S.wnotes)S.wnotes={};if(!S.fix)S.fix={};
     const rts=R.ts||{};
     for(const k of new Set([...Object.keys(S.ts),...Object.keys(rts)])){
       const a=S.ts[k]||0,b=rts[k]||0;if(b<=a)continue;

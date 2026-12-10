@@ -44,7 +44,7 @@ const DCL=new Promise(r=>document.addEventListener('DOMContentLoaded',()=>r(),{o
   if(!IDX){document.body.innerHTML='<p style="padding:40px;font-family:sans-serif">Не найдены файлы данных. Запустите приложение через сервер: в папке приложения выполните <code>python3 -m http.server 8000</code> и откройте <code>http://localhost:8000</code>.</p>';return}
   BOOKS=IDX.books;BOOKS.forEach((b,i)=>BI[b.id]=i);IDX.translations.forEach(t=>TRS[t.id]=t);trSort();
   PEND=S.sel.includes('BTI');if(S.sel.some(x=>PRIVT.some(p=>p[0]===x)))S.wantSel=[...S.sel];S.sel=S.sel.filter(x=>x==='ORIG'||TRS[x]);if(!S.sel.length)S.sel=['ORIG','RST'];
-  if(!S.recent)S.recent=[];if(!S.wnotes)S.wnotes={};if(!S.ts)S.ts={};if(!S.qhist)S.qhist=[];if(!S.saved)S.saved=[];if(S.side===undefined)S.side=true;
+  if(!S.recent)S.recent=[];if(!S.wnotes)S.wnotes={};if(!S.fix)S.fix={};if(!S.ts)S.ts={};if(!S.qhist)S.qhist=[];if(!S.saved)S.saved=[];if(S.side===undefined)S.side=true;
   if(!S.rmode){S.rmode=1;S.layout='R'}if(!S.done)S.done={};
   if(BI[cur.book]===undefined)cur={book:'Gen',ch:1};
   const h=navigator.standalone?null:parseHash();if(h)cur=h;
@@ -54,7 +54,7 @@ const DCL=new Promise(r=>document.addEventListener('DOMContentLoaded',()=>r(),{o
   if(!S.lvFix){S.lastV=null;S.lvFix=1}
   const lv=S.lastV&&S.lastV.b===cur.book&&S.lastV.c===cur.ch?S.lastV.v:0;window.__restoreO=lv&&!h&&S.lastV.o!=null?S.lastV.o:null;
   bind();go(cur.book,cur.ch,h?h.v:lv);
-  Sync.init(S,{status:accStatus,applied:()=>{S.last={book:cur.book,ch:cur.ch};save();applyRd();render();if(S.sec==='set')Settings.render()}});
+  Sync.init(S,{status:accStatus,applied:()=>{FIXI=null;S.last={book:cur.book,ch:cur.ch};save();applyRd();render();if(S.sec==='set')Settings.render()}});
   if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>{try{r.active&&r.active.postMessage('refresh-data')}catch(e){}},8000)).catch(()=>{});
 })();
 addEventListener('hashchange',()=>{const h=parseHash();if(h&&BOOKS.length&&(h.book!==cur.book||h.ch!==cur.ch||h.v))go(h.book,h.ch,h.v)});
@@ -115,7 +115,13 @@ async function loadChapter(book,ch){const P=chapterParts(book,ch);const[o,T,A]=a
 const origHTML=(ws,lang,cls='')=>ws?`<div class="orig ${lang} ${cls}" lang="${lang==='heb'?'he':'grc'}">`+ws.map((w,i)=>`<span class="w" data-i="${i}" data-k="${w[1]}" data-m="${esc(w[2])}">${esc(w[0])}</span>`).join(' ')+'</div>':'';
 /* пустой стих: современные переводы опускают стихи, которых нет в древнейших рукописях (Мф 17:21, Деян 8:37…) */
 const EMPTYV='<span class="miss" title="Этого стиха нет в древнейших рукописях; переводчики вынесли его в примечание или опустили">стих опущен в этом переводе</span>';
-const trHTML=(id,v,text,d)=>{if(!String(text||'').trim())return EMPTYV;const a=d.al&&d.al[id]&&d.al[id][v],ch=text.trim().split(/\s+/),ok=a&&a.length===ch.length;
+/* ручные поправки связей «слово перевода → слово оригинала» (S.fix, синхронизируются с аккаунтом):
+   ключ «перевод|Книга.глава.стих|номер слова» → номер слова оригинала или -1 («нет отдельного слова») */
+let FIXI=null;
+const fixIdx=()=>{if(FIXI)return FIXI;FIXI={};for(const [k,v] of Object.entries(S.fix||{})){const [t,ref,j]=k.split('|');(FIXI[t+'|'+ref]=FIXI[t+'|'+ref]||{})[j]=v}return FIXI};
+const trHTML=(id,v,text,d)=>{if(!String(text||'').trim())return EMPTYV;let a=d.al&&d.al[id]&&d.al[id][v];const ch=text.trim().split(/\s+/);
+  const fx=fixIdx()[id+'|'+d.book+'.'+d.ch+'.'+v];if(fx){a=a&&a.length===ch.length?a.slice():ch.map(()=>-1);for(const j in fx)a[+j]=fx[j]}
+  const ok=a&&a.length===ch.length;
   const fl=FNS[id+'|'+d.book]&&FNS[id+'|'+d.book][d.ch+':'+v],fm={};if(fl)fl.forEach((f,k)=>(fm[f[0]]=fm[f[0]]||[]).push(`<sup class="fn" data-fn="${id}|${d.ch}:${v}|${k}">${esc(f[1]||'•')}</sup>`));
   return ch.map((c,i)=>{const sp=fm[i]?fm[i].join(''):'';
     if(ok&&a[i]>=0)return `<span class="tw" data-t="${id}" data-j="${i}" data-a="${a[i]}">${esc(c)}</span>`+sp;
@@ -305,6 +311,17 @@ const refOf=el=>{const r=el.closest('[data-ref]');return r?r.dataset.ref:null};
 function hiClear(){$$('.hi').forEach(x=>x.classList.remove('hi'))}
 function origWord(el){const ref=refOf(el);if(!ref||!CUR)return null;const v=ref.split('.')[2];const ws=CUR.orig[v];return ws?ws[+el.dataset.a]:null}
 let MISS=null;
+function fixBtnHTML(c){const key=`${c.t}|${c.ref}|${c.j}`,has=S.fix&&key in S.fix;
+  return `<div class="fixrow"><button class="fixbtn" data-fixopen data-fixkey="${esc(key)}" data-tok="${esc(c.tok||'')}">${has?'✎ Связь исправлена вами — изменить':'Связь неверна? Исправить'}</button><div class="fixpick" hidden></div></div>`}
+async function fixPicker(btn){const box=btn.nextElementSibling;if(!box)return;if(!box.hidden){box.hidden=true;return}const RUGL=await rugl();
+  const key=btn.dataset.fixkey,ref=key.split('|')[1],v=ref.split('.')[2],ws=(CUR&&CUR.orig[v])||[],isH=CUR&&CUR.lang==='heb',cur=S.fix&&S.fix[key];
+  box.innerHTML=`<div class="hint">К какому слову оригинала относится «${esc(btn.dataset.tok.replace(/[^\p{L}\p{N}-]/gu,''))}»? Поправка сохранится в вашем аккаунте и будет действовать на всех устройствах.</div>`+
+    `<div class="fixlist ${isH?'he':'gr'}">`+ws.map((w,i)=>`<button data-fixset="${i}" data-fixkey="${esc(key)}" class="${cur===i?'on':''}"><span class="${isH?'he':'gr'}">${esc(w[0].replace(/[׃׀־,.;:·⸀-⸅]/g,''))}</span><small>${esc((RUGL&&RUGL[w[1]])||(lexNow(w[1])||{}).gloss||'')}</small></button>`).join('')+`</div>`+
+    `<div class="fixacts"><button data-fixset="-1" data-fixkey="${esc(key)}" class="${cur===-1?'on':''}">Нет отдельного слова в оригинале</button>${S.fix&&key in S.fix?`<button data-fixset="auto" data-fixkey="${esc(key)}">Вернуть автоматическую связь</button>`:''}</div>`;
+  box.hidden=false}
+function fixSet(key,val){S.fix=S.fix||{};if(val==='auto')delete S.fix[key];else S.fix[key]=+val;FIXI=null;stamp('f:'+key);
+  const [t,ref,j]=key.split('|');render();
+  setTimeout(()=>{const el=document.querySelector(`[data-ref="${ref}"] [data-t="${t}"][data-j="${j}"]`);if(el)el.click()},250)}
 function missInfo(el){
   const ref=refOf(el),v=ref.split('.')[2],id=el.dataset.t,j=+el.dataset.j,text=el.textContent;
   if(el.dataset.na==='1')return{na:true,text,id,ref};
@@ -421,9 +438,10 @@ function segHTML(wd,tok){const g=segInfo(wd,tok);if(!g)return esc(wd[0]);
 function tabArticle(){
   const {wd,isH,k,dm,lx,ctx}=INSP;let h='';
   if(ctx&&ctx.missing)h+=`<div class="ibox warm">${missHTML(ctx.missing,true)}<div class="hint" style="margin-top:6px">Ниже — слово оригинала, рядом с которым оно стоит.</div></div>`;
-  h+=`<div class="ih" style="margin-top:6px">Эта форма${ctx?' · '+esc(bookAb(ctx.ref.split('.')[0]))+' '+ctx.ref.split('.')[1]+':'+ctx.ref.split('.')[2]:''}</div><div class="ibox"><span class="f ${isH?'he':'gr'}">${isH&&ctx?segHTML(wd,ctx.tok):esc(wd[0])}</span> <button class="say1" data-say="t" data-w="form" title="Прочитать эту форму">🔊</button> — ${esc(dm.pos||'')}${dm.detail?', '+esc(dm.detail):''}<div class="trl" style="margin:4px 0">читается: <b>${esc(Speech.tr(wd[0],isH))}</b></div>`;
+  h+=`<div class="ih" style="margin-top:6px">Эта форма${ctx?' · '+esc(bookAb(ctx.ref.split('.')[0]))+' '+ctx.ref.split('.')[1]+':'+ctx.ref.split('.')[2]:''}</div><div class="ibox"><span class="f ${isH?'he':'gr'}">${isH&&ctx?segHTML(wd,ctx.tok):esc(wd[0].replace(/[⸀-⸅]/g,''))}</span> <button class="say1" data-say="t" data-w="form" title="Прочитать эту форму">🔊</button> — ${esc(dm.pos||'')}${dm.detail?', '+esc(dm.detail):''}<div class="trl" style="margin:4px 0">читается: <b>${esc(Speech.tr(wd[0],isH))}</b></div>`;
   {const g=isH&&ctx&&ctx.tok?segInfo(wd,ctx.tok):null;if(g&&g.cap)h+=`<div class="segcap">«${esc(ctx.tok.replace(/[^\p{L}\p{N}-]/gu,''))}» — это ${esc(g.cap)} <span class="he" lang="he">${esc(g.parts[g.hi])}</span></div>`}
   (dm.prefix||[]).forEach(p=>h+=`<div>приставка: ${esc(p)}</div>`);(dm.suffix||[]).forEach(p=>h+=`<div>${esc(p)}</div>`);
+  if(ctx&&ctx.t&&ctx.j!=null)h+=fixBtnHTML(ctx);
   if(ctx){const by={};$$(`[data-ref="${ctx.ref}"] .tw[data-a="${ctx.i}"]`).forEach(x=>{(by[x.dataset.t]=by[x.dataset.t]||[]).push(x.textContent)});
     const keys=Object.keys(by);if(keys.length)h+=`<div style="margin-top:6px">`+keys.map(t=>`<b>${esc(shortName(t))}</b>: «${esc(by[t].join(' '))}»`).join(' · ')+`</div>`}
   h+='</div>';
@@ -482,12 +500,14 @@ document.addEventListener('click',async e=>{
   const act=t.closest('[data-act]');if(act){if(act.dataset.act==='texts')textsSheet();return}
   const fnEl=t.closest('.fn');if(fnEl){fnShow(fnEl);return}
   const w=t.closest('.w');if(w&&w.dataset.k!==undefined){const ref=refOf(w);inspect([w.textContent,w.dataset.k,w.dataset.m],!!w.closest('.heb'),ref?`[data-ref="${ref}"] .w[data-i="${w.dataset.i}"]`:null,ref?{ref,i:w.dataset.i}:null);return}
-  const tw=t.closest('.tw');if(tw){const wd=origWord(tw),ref=refOf(tw);if(wd)inspect(wd,CUR.lang==='heb',`[data-ref="${ref}"] .w[data-i="${tw.dataset.a}"]`,{ref,i:tw.dataset.a,tok:tw.textContent,t:tw.dataset.t});return}
+  const tw=t.closest('.tw');if(tw){const wd=origWord(tw),ref=refOf(tw);if(wd)inspect(wd,CUR.lang==='heb',`[data-ref="${ref}"] .w[data-i="${tw.dataset.a}"]`,{ref,i:tw.dataset.a,tok:tw.textContent,t:tw.dataset.t,j:tw.dataset.j});return}
   /* слово перевода без пары в оригинале: показываем только пояснение (НЕ статью соседнего слова);
      статью соседнего слова можно открыть отдельной кнопкой */
   const t0=t.closest('.tw0');if(t0){const m=missInfo(t0);MISS=m;INSP=null;
-    $('#inspBody').innerHTML=`<div class="insp-empty miss">${missHTML(m,true)}${m.wd?`<button class="pill missopen" data-missopen>Открыть слово оригинала рядом: ${esc(m.wd[0].replace(/[׃׀־,.;:·⸀⸂⸃]/g,''))}</button>`:''}</div>`;openInsp();
+    $('#inspBody').innerHTML=`<div class="insp-empty miss">${missHTML(m,true)}${fixBtnHTML({ref:refOf(t0),t:t0.dataset.t,j:t0.dataset.j,tok:t0.textContent})}${m.wd?`<button class="pill missopen" data-missopen>Открыть слово оригинала рядом: ${esc(m.wd[0].replace(/[׃׀־,.;:·⸀⸂⸃]/g,''))}</button>`:''}</div>`;openInsp();
     return}
+  const fb=t.closest('[data-fixopen]');if(fb){fixPicker(fb);return}
+  const fs=t.closest('[data-fixset]');if(fs){fixSet(fs.dataset.fixkey,fs.dataset.fixset);return}
   if(t.closest('[data-missopen]')&&MISS&&MISS.wd){const m=MISS;inspect(m.wd,CUR.lang==='heb',`[data-ref="${m.ref}"] .w[data-i="${m.a}"]`,{ref:m.ref,i:m.a,missing:m});return}
   const rm=t.closest('[data-rm]');if(rm){S.sel=S.sel.filter(x=>x!==rm.dataset.rm);save();render();return}
   if(t.id==='scrim'){closeInsp();document.body.classList.remove('drawer')}

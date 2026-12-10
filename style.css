@@ -1136,3 +1136,11 @@ html.ipad #side .chs{grid-template-columns:repeat(6,minmax(0,1fr))}
   body.sec-read #stage{transition:padding-right .3s var(--ease)}
   body.sec-read:not(.insp-open):has(#inspector.open) #stage{padding-right:min(444px,46vw)}
 }
+/* ручные поправки связей */
+.fixrow{margin:8px 0 2px}.fixbtn{font-size:13px;font-weight:600;color:var(--accent-ink,var(--accent));background:none;border:0;padding:4px 0;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+.fixpick{margin-top:6px;padding:10px;border-radius:12px;background:var(--paper);border:1px solid var(--line)}.fixpick .hint{font-size:13px;opacity:.8;margin-bottom:8px}
+.fixlist{display:flex;flex-wrap:wrap;gap:6px}.fixlist.he{direction:rtl}
+.fixlist button,.fixacts button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg,transparent);color:inherit;cursor:pointer;min-width:44px}
+.fixlist button span.he{font-family:var(--heb);font-size:20px}.fixlist button span.gr{font-family:var(--grc);font-size:17px}.fixlist button small{font-size:11px;opacity:.7;direction:ltr;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fixlist button.on,.fixacts button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.fixacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.fixacts button{flex-direction:row;font-size:13px}

@@ -75,6 +75,7 @@ const Settings=(()=>{
     h+=group('data','Данные',`Заметок к стихам: ${n} · выделений: ${hl} · заметок к словам: ${w}`,
       card(row('Заметки и выделения','сохранить в файл или загрузить из файла',`<div class="sbtns"><button class="sbtn" data-sact="export">Сохранить</button><label class="sbtn">Загрузить<input type="file" accept=".json" hidden data-simport></label></div>`)+
         (typeof Offline!=='undefined'?offHTML():'')+
+        row('Мои поправки связей слов',`${Object.keys(S.fix||{}).length} — исправленные вами связи «слово перевода → оригинал»; файл пригодится, чтобы перенести их в общие данные`,`<button class="sbtn" data-sact="fixexp"${Object.keys(S.fix||{}).length?'':' disabled'}>Скачать</button>`)+
         row('История поиска',`${(S.qhist||[]).length} запросов`,`<button class="sbtn" data-sact="qhist">Очистить</button>`)+
         row('Недавно открытые места',`${(S.recent||[]).length} мест`,`<button class="sbtn" data-sact="recent">Очистить</button>`)+
         row('Вид текста по умолчанию','вернуть размер, шрифт и интервал',`<button class="sbtn" data-sact="resetrd">Сбросить</button>`)));
@@ -117,7 +118,8 @@ const Settings=(()=>{
       if(k==='streak')Streak.sheet();
       if(k==='acc')accSheet();
       if(k==='voice'){try{speechSynthesis.cancel();const p=primary(),en=TRS[p]&&TRS[p].lang==='en';const u=new SpeechSynthesisUtterance(en?'In the beginning God created the heaven and the earth.':'В начале сотворил Бог небо и землю.');u.lang=en?'en-US':'ru-RU';u.rate=S.lrate||1;speechSynthesis.speak(u)}catch(err){}}
-      if(k==='export'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify({hl:S.hl,notes:S.notes,wnotes:S.wnotes},null,1)],{type:'application/json'}));l.download='adfontes-notes.json';l.click()}
+      if(k==='fixexp'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(S.fix||{},null,1)],{type:'application/json'}));l.download='adfontes-fixes.json';l.click()}
+      if(k==='export'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify({hl:S.hl,notes:S.notes,wnotes:S.wnotes,fix:S.fix||{}},null,1)],{type:'application/json'}));l.download='adfontes-notes.json';l.click()}
       if(k==='off-toggle'){offOpen=!offOpen;render();return}
       if(k.startsWith('off-get:')){Offline.start(k.slice(8));render();return}
       if(k.startsWith('off-del:')){Offline.drop(k.slice(8)).then(render);return}
