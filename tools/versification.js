@@ -23,7 +23,7 @@ const TABLE={
  Gen:[[R(31,55,55,32,1),R(32,1,32,32,2)]],
  Exod:[[R(8,1,4,7,26),R(8,5,32,8,1)],[R(22,1,1,21,37),R(22,2,31,22,1)]],
  Lev:[[R(6,1,7,5,20),R(6,8,30,6,1)]],
- Num:[[R(12,16,16,13,1),R(13,1,33,13,2)],[R(16,36,50,17,1),R(17,1,13,17,16)],[R(29,40,40,30,1),R(30,1,16,30,2)]],
+ Num:[[R(12,16,16,13,1),R(13,1,33,13,2)],[R(13,1,1,12,16),R(13,2,34,13,1)],[R(16,36,50,17,1),R(17,1,13,17,16)],[R(29,40,40,30,1),R(30,1,16,30,2)]],
  Deut:[[R(12,32,32,13,1),R(13,1,18,13,2)],[R(22,30,30,23,1),R(23,1,25,23,2)],[R(29,1,1,28,69),R(29,2,29,29,1)]],
  '1Sam':[[R(21,1,15,21,2),{sp:[20,42,20,42,21,1]}],[R(23,29,29,24,1),R(24,1,22,24,2)]],
  '2Sam':[[R(18,33,33,19,1),R(19,1,43,19,2)]],
@@ -51,20 +51,20 @@ const TABLE={
 };
 const clone=x=>JSON.parse(JSON.stringify(x));
 /* применить одну группу шагов к книге (из снимка); вернуть новую книгу или null, если предусловия не выполнены */
-function applyGroup(tr,steps,o,t2s){const src=tr,out=clone(tr),has=(c,v)=>src[c]&&src[c][v]!=null;
-  for(const st of steps){if(st.mv){const [c,a,b]=st.mv;for(let v=a;v<=b;v++)if(!has(c,v))return null}
+function applyGroup(tr,steps,o,t2s){const src=tr,out=clone(tr),has=(c,v)=>src[c]&&src[c][v]!=null&&String(src[c][v]).trim()!=='';
+  for(const st of steps){if(st.mv){const [c,a]=st.mv;if(!has(c,a))return null}
     if(st.sp&&!has(st.sp[0],st.sp[1]))return null;if(st.ap&&!has(st.ap[0],st.ap[1]))return null}
   /* фаза 1: убрать источники переносов и присоединений */
   for(const st of steps){if(st.mv){const [c,a,b]=st.mv;for(let v=a;v<=b;v++)delete out[c][v]}if(st.ap)delete out[st.ap[0]][st.ap[1]]}
   /* фаза 2: переносы (из исходного снимка) */
-  for(const st of steps)if(st.mv){const [c,a,b,dc,d]=st.mv;for(let v=a;v<=b;v++)(out[dc]=out[dc]||{})[d+v-a]=src[c][v]}
+  for(const st of steps)if(st.mv){const [c,a,b,dc,d]=st.mv;for(let v=a;v<=b;v++)if(has(c,v))(out[dc]=out[dc]||{})[d+v-a]=src[c][v]}
   /* фаза 3: разрезы и присоединения (цель — уже в новой нумерации) */
   for(const st of steps){
     if(st.sp){const [c,v,c1,v1,c2,v2]=st.sp;const s2=bestSplit(src[c][v],(o[c1]||{})[v1]||[],(o[c2]||{})[v2]||[],t2s);
       if(s2){(out[c1]=out[c1]||{})[v1]=s2[1];(out[c2]=out[c2]||{})[v2]=s2[2]}else (out[c1]=out[c1]||{})[v1]=src[c][v]}
     if(st.ap){const [c,v,dc,dv]=st.ap;if(!(out[dc]&&out[dc][dv]!=null))return null;out[dc][dv]=String(out[dc][dv]).trimEnd()+' '+String(src[c][v]).trim()}}
   return out}
-const KNOWN=new Set(['Phil 1','Num 2','Num 7']);   // ложные срабатывания: порядок стихов TR/SBLGNT, однотипные списки
+const KNOWN=new Set(['Phil 1','Num 2','Num 7','Isa 3']);   // ложные срабатывания: порядок стихов TR/SBLGNT, однотипные списки
 function suspicious(tc,oc,t2s){let n=0;for(const v in tc){if(!oc[v])continue;const s0=sim(tc[v],oc[v],t2s);const nb=[-1,1].map(d=>oc[+v+d]?sim(tc[v],oc[+v+d],t2s):null).filter(q=>q!=null);
   if(nb.length&&Math.max(...nb)>=.5&&Math.max(...nb)-s0>=.3)n++}return n}
 function* candidates(tc,oc,t2s){const ks=Object.keys(tc).map(Number).sort((a,b)=>a-b),n=ks.length?ks[ks.length-1]:0;
@@ -72,6 +72,7 @@ function* candidates(tc,oc,t2s){const ks=Object.keys(tc).map(Number).sort((a,b)=
     if(tc[p]!=null&&tc[p+1]!=null){const ch={};for(const v of ks){if(v<p)ch[v]=tc[v];else if(v===p)ch[v]=tc[p]+' '+tc[p+1];else if(v>p+1)ch[v-1]=tc[v]}yield{ch,what:'слиты '+p+'–'+(p+1)}}
     if(tc[p]!=null&&oc[p]&&oc[p+1]){const sp=bestSplit(tc[p],oc[p],oc[p+1],t2s);if(sp){const ch={};for(const v of ks){if(v<p)ch[v]=tc[v];else if(v===p){ch[p]=sp[1];ch[p+1]=sp[2]}else ch[v+1]=tc[v]}yield{ch,what:'разрезан '+p}}}
     {const ch={};for(const v of ks){if(v<p)ch[v]=tc[v];else ch[v+1]=tc[v]}yield{ch,what:'сдвиг +1 с '+p}}
+    if(p>1&&String(tc[p-1]||'').trim()===''&&tc[p]!=null){const ch={};for(const v of ks){if(v<p-1)ch[v]=tc[v];else if(v>=p)ch[v-1]=tc[v]}yield{ch,what:'сдвиг −1 с '+p}}
   }}
 const chScore=(trc,oc,t2s)=>Object.entries(trc||{}).reduce((s,[v,x])=>s+((oc||{})[v]?sim(x,oc[v],t2s):0),0);
 
@@ -82,7 +83,13 @@ function fixVersification(books,t2s){const log=[];
       const chs=new Set();steps.forEach(st=>{const x=st.mv||st.sp||st.ap;chs.add(String(x[0]));if(st.mv)chs.add(String(x[3]));if(st.sp){chs.add(String(x[2]));chs.add(String(x[4]))}if(st.ap)chs.add(String(x[2]))});
       const nt=applyGroup(tr,steps,o,t2s);if(!nt)continue;
       let s0=0,s1=0;for(const c of chs){s0+=chScore(tr[c],o[c],t2s);s1+=chScore(nt[c],o[c],t2s)}
-      if(s1>s0+1){tr=nt;log.push(b+' '+[...chs].join('/'))}}
+      const cnt=x=>Object.values(x||{}).filter(t=>String(t).trim()!=='').length;
+      const fitB=[...chs].every(c=>cnt(tr[c])===Object.keys(o[c]||{}).length),fitA=[...chs].every(c=>cnt(nt[c])===Object.keys(o[c]||{}).length);
+      if(s1>s0+1||(fitA&&!fitB&&s1>=s0-1)){tr=nt;log.push(b+' '+[...chs].join('/'))}}
+    /* надписания псалмов: в русской традиции двустишное еврейское надписание — один стих [ ... ] */
+    if(b==='Ps')for(const c in tr){const tc=tr[c],oc=o[c]||{};if(!tc[1]||!/^\s*\[/.test(tc[1])||Object.keys(oc).length!==Object.keys(tc).length+1)continue;
+      const br=tc[1].indexOf(']');const sp=(br>0&&tc[1].slice(br+1).trim().split(/\s+/).length>=2)?[0,tc[1].slice(0,br+1).trim(),tc[1].slice(br+1).trim()]:bestSplit(tc[1],oc[1]||[],oc[2]||[],t2s);if(!sp)continue;const ch={1:sp[1],2:sp[2]};for(const v in tc)if(+v>1)ch[+v+1]=tc[v];
+      if(chScore(ch,oc,t2s)>chScore(tc,oc,t2s)+1){tr[c]=ch;log.push('Ps '+c+' надписание')}}
     /* общий поиск внутри главы для оставшихся сдвигов (синодальная традиция: слияния, вставки, потерянные надписания) */
     for(const c in tr){if(KNOWN.has(b+' '+c))continue;const oc=o[c]||{};let tc=tr[c];
       for(let round=0;round<2;round++){if(suspicious(tc,oc,t2s)<3)break;const base=chScore(tc,oc,t2s);let best=null;
