@@ -17,14 +17,16 @@ const Sync=(()=>{
   const saveUser=u=>{try{u?localStorage.setItem(UK,JSON.stringify(u)):localStorage.removeItem(UK)}catch(e){}};
   const cachedUser=()=>{try{return tok()?JSON.parse(localStorage.getItem(UK)||'null'):null}catch(e){return null}};
   async function api(path,method='GET',body){
-    const r=await fetch(API+path,{method,headers:{'content-type':'application/json',...(tok()?{authorization:'Bearer '+tok()}:{})},body:body?JSON.stringify(body):undefined});
+    /* без HTTP-кэша браузера: копии закрытых текстов и так лежат в IndexedDB, а кэш браузера мешал получать обновления */
+    const r=await fetch(API+path,{method,cache:'no-cache',headers:{'content-type':'application/json',...(tok()?{authorization:'Bearer '+tok()}:{})},body:body?JSON.stringify(body):undefined});
     let j={};try{j=await r.json()}catch(e){}
     if(!r.ok){const e=new Error(j.error||('HTTP '+r.status));e.status=r.status;throw e}
     return j;
   }
   /* версия закрытых данных: при её смене сохранённые на устройстве выравнивания закрытых переводов перекачиваются заново */
-  const PV='2026-12-10';
-  try{if(localStorage.getItem('adfontes.pv')!==PV)PC.dropPrefix(['align/','t2s/']).then(()=>{try{localStorage.setItem('adfontes.pv',PV)}catch(e){}})}catch(e){}
+  const PV='2026-12-10b';
+  let pvReady=Promise.resolve();
+  try{if(localStorage.getItem('adfontes.pv')!==PV)pvReady=PC.dropPrefix(['align/','t2s/']).then(()=>{try{localStorage.setItem('adfontes.pv',PV)}catch(e){}})}catch(e){}
   function init(state,h){
     S=state;hooks=h;if(!S.ts)S.ts={};if(!S.sts)S.sts=0;
     if(!enabled)return;
@@ -81,7 +83,7 @@ const Sync=(()=>{
     forgot:async email=>{try{await api('/api/forgot','POST',{email});return''}catch(e){return fail(e)}},
     reset:async(email,code,password)=>{try{await login(await api('/api/reset','POST',{email,code,password}));return''}catch(e){return fail(e)}},
     redeem:async code=>{try{await api('/api/redeem','POST',{code});const m=await api('/api/me');user={...user,access:!!m.access,owner:!!m.owner};hooks.status();return''}catch(e){return fail(e)}},
-    pget:async key=>{const big=/\/img\//.test(key);
+    pget:async key=>{await pvReady;const big=/\/img\//.test(key);
       if(!big){const c=await PC.get(key);if(c!==undefined&&c!==null&&c.v!==undefined){
         if(navigator.onLine&&Date.now()-(c.t||0)>6048e5)api('/api/p?k='+encodeURIComponent(key)).then(v=>PC.put(key,{t:Date.now(),v})).catch(()=>{});
         return c.v}}
