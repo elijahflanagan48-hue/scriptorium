@@ -22,6 +22,9 @@ const Sync=(()=>{
     if(!r.ok){const e=new Error(j.error||('HTTP '+r.status));e.status=r.status;throw e}
     return j;
   }
+  /* версия закрытых данных: при её смене сохранённые на устройстве выравнивания закрытых переводов перекачиваются заново */
+  const PV='2026-12-10';
+  try{if(localStorage.getItem('adfontes.pv')!==PV)PC.dropPrefix(['align/','t2s/']).then(()=>{try{localStorage.setItem('adfontes.pv',PV)}catch(e){}})}catch(e){}
   function init(state,h){
     S=state;hooks=h;if(!S.ts)S.ts={};if(!S.sts)S.sts=0;
     if(!enabled)return;

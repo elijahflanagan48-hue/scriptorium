@@ -1121,3 +1121,7 @@ html.ipad #side .chs{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
 
 #mini .mtr{font-weight:600;color:var(--mute);font-size:12px;margin-left:2px}
+.chnav-ext{width:min(1000px,100%);margin:22px auto 0;padding:12px 14px;border-radius:12px;background:var(--paper);border:1px dashed var(--line);font-size:14px;line-height:1.5}
+.chnav-ext button{margin:6px 6px 0 0;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;font-weight:700;color:inherit}
+.chnav-ext button:hover{border-color:var(--accent)}.chnav-ext small{display:block;opacity:.7;margin-top:6px}
+.layout-R .chnav-ext{width:min(var(--rw,700px),100%)}

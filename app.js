@@ -200,7 +200,8 @@ const head=()=>{const b=BOOKS[BI[cur.book]];return `<div class="ch-head ${gcls()
   `<div class="hrow"><h1>${esc(bookRu(cur.book))} <em>${cur.ch}</em></h1><span class="spacer"></span><div class="seg only-d" role="tablist" aria-label="Раскладка">`+Object.entries(LAYN).map(([l,n])=>`<button data-l="${l}" class="${S.layout===l?'on':''}">${n}</button>`).join('')+`</div></div></div>`};
 function navHTML(){
   const i=BI[cur.book],pb=cur.ch>1?[cur.book,cur.ch-1]:(i>0?[BOOKS[i-1].id,BOOKS[i-1].chapters]:null),nb=cur.ch<BOOKS[i].chapters?[cur.book,cur.ch+1]:(i<BOOKS.length-1?[BOOKS[i+1].id,1]:null);
-  return `<nav class="chnav" aria-label="Главы">${pb?`<button data-step="-1">‹ ${esc(bookAb(pb[0]))} ${pb[1]}</button>`:'<span></span>'}${nb?`<button data-step="1">${esc(bookAb(nb[0]))} ${nb[1]} ›</button>`:''}</nav>`}
+  const ext=cur.book==='Dan'&&cur.ch===12?`<div class="chnav-ext">В Синодальном переводе книга продолжается: <button data-libgo="apocrypha|Sus|1">Дан 13 — Сусанна</button> <button data-libgo="apocrypha|Bel|1">Дан 14 — Вил и дракон</button> <small>(неканонические главы, на полке «Апокрифы»)</small></div>`:'';
+  return ext+`<nav class="chnav" aria-label="Главы">${pb?`<button data-step="-1">‹ ${esc(bookAb(pb[0]))} ${pb[1]}</button>`:'<span></span>'}${nb?`<button data-step="1">${esc(bookAb(nb[0]))} ${nb[1]} ›</button>`:''}</nav>`}
 const missOrig=lang=>`<span class="miss">${lang==='grc'?'нет в критическом тексте SBLGNT':'—'}</span>`;
 function chipsHTML(d){
   const tr=S.sel.filter(x=>x!=='ORIG'),p=tr[0];
@@ -718,6 +719,9 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 /* верхняя кнопка книги: в библиотеке и читалке показывает читаемое сочинение */
 function topLib(label){const b=$('#bookBtn'),l=$('#bookLabel');if(!b||!l)return;
   if(label){l.textContent=label;b.className='pill only-m lib'}else{l.textContent=`${bookRu(cur.book)} ${cur.ch}`;b.className='pill only-m '+gcls()}}
+
+/* переход из Библии в книгу библиотеки (Дан 13–14 → «Апокрифы») */
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-libgo]');if(!b)return;const [w,p,c]=b.dataset.libgo.split('|');showSec('lib');Lib.open(w,p,c)});
 
 /* нажатое слово подсвечивается, пока открыта его карточка */
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.w,.tw,.tw0');if(!t||t.closest('#inspector,#sheet,#pop'))return;
