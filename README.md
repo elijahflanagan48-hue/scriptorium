@@ -14,6 +14,7 @@
 - Иврит: OSHB / Westminster Leningrad Codex (openscriptures/morphhb), текст в общественном достоянии, морфология CC BY 4.0.
 - Греческий НТ: SBLGNT (Society of Biblical Literature и Logos) с морфологией MorphGNT (CC BY-SA 3.0).
 - Словари: STEPBible-Data, TBESH / TBESG (Tyndale House, CC BY 4.0).
+- Русские значения слов: Lexicon Omnium Gentium (Loqu8, 2026; Zenodo 10.5281/zenodo.19099634), CC BY 4.0 — машинный перевод определений Стронга; берутся только статьи, чьё слово совпадает с леммой (`tools/ru_lex.py`).
 - Синодальный перевод: общественное достояние (scrollmapper/bible_databases).
 - KJV, ASV, American KJV, Updated KJV, Berean Standard Bible: общественное достояние (scrollmapper/bible_databases).
 

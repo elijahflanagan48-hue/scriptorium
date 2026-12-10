@@ -293,15 +293,20 @@ function shard(kind,k){const m=/^([GH])(\d+)/.exec(k||'');if(!m)return Promise.r
 function loadLex(f){return LXP[f]||(LXP[f]=J(f==='H'?'data/lex_H.json':'data/lex_G.json').then(x=>LEX[f]=x||{}))}
 async function lexOf(k){if(!k)return null;const f=k[0];if(LEX[f])return LEX[f][k];return (await shard('lx',k))[k]}
 const lexNow=k=>k&&LEX[k[0]]?LEX[k[0]][k]:null;
+/* русские значения (Lexicon Omnium Gentium, машинный перевод определений Стронга, CC BY 4.0) — tools/ru_lex.py */
+const RULX={};const ruKey=k=>k||'';
+const ruLexAll=f=>RULX[f]||(RULX[f]=J(`data/lex_ru_${f}.json`).then(x=>(RULX['_'+f]=x||{})));
+const ruLex=async k=>{if(!k||!/^[HG]/.test(k))return'';return (await ruLexAll(k[0]))[ruKey(k)]||''};
+const ruLexNow=k=>{const m=k&&RULX['_'+k[0]];return m?m[ruKey(k)]||'':''};
 async function occOf(k){if(!k)return[];if(OCC)return OCC[k]||[];return (await shard('oc',k))[k]||[]}
 function prefetchWord(k){if(k){lexOf(k);occOf(k)}}
 function decode(k,m){try{return k[0]==='G'||/^[A-Z]{1,2} /.test(m)?decGrc(m):decHeb(m)}catch(e){return{pos:'',detail:m}}}
 let RUG=null;const rugl=()=>RUG||(RUG=J('data/ru_gloss.json').then(x=>x||{}));
 async function popWord(anchor,wd,isH,note){
-  const [surf,k,m]=wd;const dm=decode(isH?'H':'G',m);const lx=k?await lexOf(k):null;const rg=k?(await rugl())[k]:null;if(!anchor.matches(':hover'))return;
+  const [surf,k,m]=wd;const dm=decode(isH?'H':'G',m);const lx=k?await lexOf(k):null;const rg=k?(await rugl())[k]:null;const rl=k?await ruLex(k):'';if(!anchor.matches(':hover'))return;
   const pop=$('#pop');
   pop.dataset.kind='';pop.innerHTML=`<div class="lm ${isH?'he':'gr'}">${esc(lx?lx.lemma:surf)}</div><div class="meta">${lx?esc(lx.tr)+' · ':''}${esc(dm.pos||'')}${dm.detail?' · '+esc(dm.detail):''}</div>`+
-    (rg?`<div class="gl rug">${esc(rg)}</div>`:'')+(lx?`<div class="gl${rg?' en':''}">${esc(lx.gloss)}</div>`:'')+(k&&OCC&&OCC[k]?`<div class="cnt">${OCC[k].length} употр. в оригинале · клик — статья</div>`:'')+(note?`<div class="auto">${note}</div>`:'')+
+    (rl?`<div class="gl rul">${esc(rl)}</div>`:'')+(rg?`<div class="gl rug">${rl?'<small>Синод.: </small>':''}${esc(rg)}</div>`:'')+(lx?`<div class="gl${rg?' en':''}">${esc(lx.gloss)}</div>`:'')+(k&&OCC&&OCC[k]?`<div class="cnt">${OCC[k].length} употр. в оригинале · клик — статья</div>`:'')+(note?`<div class="auto">${note}</div>`:'')+
     (()=>{const g=isH&&anchor.classList.contains('tw')?segInfo(wd,anchor.textContent):null;return g&&g.cap?`<div class="segcap">${esc(g.cap)} <span class="he" lang="he">${esc(g.parts[g.hi])}</span></div>`:''})();
   pop.hidden=false;const r=anchor.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
   let x=Math.min(Math.max(8,r.left+r.width/2-pw/2),innerWidth-pw-8),y=r.bottom+8;if(y+ph>innerHeight-8)y=r.top-ph-8;
@@ -399,12 +404,13 @@ async function inspect(wd,isH,pinSel,ctx){
   const k=wd[1],dm=decode(isH?'H':'G',wd[2]);const same=INSP&&INSP.k===k;
   const I=INSP={wd,isH,k,dm,lx:lexNow(k),ctx,tab:same?INSP.tab:'a'};
   renderInsp();openInsp();
+  if(k&&!ruLexNow(k))ruLex(k).then(r=>{if(INSP===I&&r){const e=$('#iRu');if(e)e.textContent=r;if(I.tab==='a')tabArticle()}});
   if(k&&!I.lx){const lx=await lexOf(k);if(INSP===I&&lx){I.lx=lx;fillLex()}}
 }
 function renderInsp(){
   const I=INSP;if(!I)return;const {wd,isH,k,dm,lx}=I;
   const tabs=[['a','Статья'],['o','Где ещё'],['t','Как переводят'],['f','Формы']];
-  $('#inspBody').innerHTML=`<div class="grab" aria-hidden="true"></div><div class="ihero ${isH?'he':''}"><div class="k">${esc(k||'без номера Стронга')} · ${esc(dm.pos||'')}</div><div class="lm ${isH?'he':'gr'}" id="iLemma">${esc(lx?lx.lemma:wd[0])}</div><div class="sub" id="iSub">${lx?esc(lx.tr)+' · «'+esc(lx.gloss)+'»':(k?'<span class="sk" style="width:60%"></span>':'')}</div>
+  $('#inspBody').innerHTML=`<div class="grab" aria-hidden="true"></div><div class="ihero ${isH?'he':''}"><div class="k">${esc(k||'без номера Стронга')} · ${esc(dm.pos||'')}</div><div class="lm ${isH?'he':'gr'}" id="iLemma">${esc(lx?lx.lemma:wd[0])}</div><div class="sub" id="iSub">${lx?esc(lx.tr)+' · «'+esc(lx.gloss)+'»':(k?'<span class="sk" style="width:60%"></span>':'')}</div><div class="ruh" id="iRu">${esc(ruLexNow(k))}</div>
     <div class="say"><button data-say="n" data-w="lemma">🔊 Звучание</button><button data-say="t" data-w="lemma">🔊 Как читается</button></div><div class="trl">читается: <b>${esc(Speech.tr(lx?lx.lemma:wd[0],isH))}</b> · условное чтение</div><div class="saynote" id="saynote"></div></div>`+
     `<div class="itabs">`+tabs.map(([i,n])=>`<button data-it="${i}" class="${I.tab===i?'on':''}">${n}</button>`).join('')+`</div><div class="ipane" id="ipane"></div>`;
   ({a:tabArticle,o:tabOcc,t:tabTr,f:tabForms})[I.tab]();
@@ -446,7 +452,8 @@ function tabArticle(){
     const keys=Object.keys(by);if(keys.length)h+=`<div style="margin-top:6px">`+keys.map(t=>`<b>${esc(shortName(t))}</b>: «${esc(by[t].join(' '))}»`).join(' · ')+`</div>`}
   h+='</div>';
   if(!lx&&k)h+=`<div class="ih">Значения</div><div class="sk" style="width:45%;height:18px"></div><div class="sk"></div><div class="sk"></div><div class="sk" style="width:70%"></div>`;
-  if(lx){h+=`<div class="ih">Значения</div><div style="font-weight:700;margin-bottom:6px">${esc(lx.gloss)}</div><div class="def clamp" id="def">${lx.def.replace(/^(__)+/gm,m=>"\u2003".repeat(m.length/2))}</div><button class="more" id="defMore">Показать полностью</button>`;
+  {const r=ruLexNow(k);if(r)h+=`<div class="ih">Значение по-русски</div><div class="rulex">${esc(r)}</div><div class="hint rusrc">машинный перевод словаря Стронга · Lexicon Omnium Gentium, CC BY 4.0</div>`}
+  if(lx){h+=`<div class="ih">${ruLexNow(k)?'Значения (английский словарь)':'Значения'}</div><div style="font-weight:700;margin-bottom:6px">${esc(lx.gloss)}</div><div class="def clamp" id="def">${lx.def.replace(/^(__)+/gm,m=>"\u2003".repeat(m.length/2))}</div><button class="more" id="defMore">Показать полностью</button>`;
     h+=`<div class="hint">Словарь: STEPBible ${isH?'TBESH':'TBESG'}, CC BY 4.0.</div>`}
   if(lx&&!/^H900\d$/.test(k)&&lx.lemma.replace(/[\u0591-\u05C7\/]/g,'').length>1){const lem=lx.lemma.split(',')[0].trim();
     h+=`<div class="ih">В библиотеке и везде</div><div class="ibox libx"><div class="hint" style="margin:0 0 8px">${isH?'Кумран, еврейский Сирах':'Септуагинта, апокрифы, Иосиф Флавий, Филон'} — где встречается «<span class="${isH?'he':'gr'}">${esc(lem)}</span>»</div>`+
