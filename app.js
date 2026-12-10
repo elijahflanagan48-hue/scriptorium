@@ -107,7 +107,7 @@ function buildChapter(book,ch,o,ids,T,A){
   const orig=o?o.chapters[ch]||{}:{},lang=o?o.lang:(BOOKS[BI[book]].testament==='NT'?'grc':'heb'),tr={},al={};
   ids.forEach((id,i)=>{if(T[i]!==undefined){tr[id]=T[i]?T[i][ch]||{}:{};al[id]=A[i]?A[i][ch]||{}:{}}});
   const nums=new Set(Object.keys(orig).map(Number));for(const id in tr)for(const v in tr[id])nums.add(+v);
-  return{orig,lang,tr,al,book,ch,verses:[...nums].sort((a,b)=>a-b)};
+  return{orig,lang,tr,al,book,ch,hasO:!!o,verses:[...nums].sort((a,b)=>a-b)};
 }
 async function loadChapter(book,ch){const P=chapterParts(book,ch);const[o,T,A]=await Promise.all([P.o,Promise.all(P.t),Promise.all(P.a)]);return buildChapter(book,ch,o,P.ids,T,A)}
 const origHTML=(ws,lang,cls='')=>ws?`<div class="orig ${lang} ${cls}" lang="${lang==='heb'?'he':'grc'}">`+ws.map((w,i)=>`<span class="w" data-i="${i}" data-k="${w[1]}" data-m="${esc(w[2])}">${esc(w[0])}</span>`).join(' ')+'</div>':'';
@@ -310,7 +310,9 @@ function missInfo(el){
   return{text,id,ref,a,nb,wd,nbText:nel?nel.textContent:''};
 }
 function missHTML(m,short){
-  if(m.na)return `<div class="meta">«${esc(m.text)}»</div><div class="gl">Для этого стиха соответствие слов не определено</div><div class="auto">Не удалось автоматически сопоставить слова перевода со словами оригинала.</div>`;
+  if(m.na){const nov=CUR&&CUR.hasO&&m.ref&&!CUR.orig[m.ref.split('.')[2]];
+    return nov?`<div class="meta">«${esc(m.text)}»</div><div class="gl">Этого стиха нет в ${CUR.lang==='heb'?'еврейском':'греческом'} тексте оригинала</div><div class="auto">${CUR.lang==='heb'?'Он есть в переводе (обычно — по греческой Септуагинте).':'Он есть в поздних рукописях, которыми пользовались старые переводы.'}</div>`:
+    `<div class="meta">«${esc(m.text)}»</div><div class="gl">Для этого стиха соответствие слов не определено</div><div class="auto">Не удалось автоматически сопоставить слова перевода со словами оригинала.</div>`}
   const pre=m.wd&&/^[HA][^ ]/.test(m.wd[2]||'')?m.wd[2].slice(1).split('/').filter(x=>x&&x[0]!=='S').slice(0,-1).map(x=>x[0]):[];
   const how=pre.includes('R')||pre.includes('C')||pre.includes('T')?`Похоже, оно передано приставкой (${[pre.includes('C')?'союз ו':'',pre.includes('R')?'предлог':'',pre.includes('T')?'артикль':''].filter(Boolean).join(', ')}) в соседнем слове <b lang="he">${esc(m.wd[0])}</b>.`:
     'Добавлено переводом: предлог, союз, связка или местоимение передаются в оригинале падежом, окончанием, порядком слов или контекстом.';
