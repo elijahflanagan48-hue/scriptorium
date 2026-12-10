@@ -113,7 +113,9 @@ function buildChapter(book,ch,o,ids,T,A){
 }
 async function loadChapter(book,ch){const P=chapterParts(book,ch);const[o,T,A]=await Promise.all([P.o,Promise.all(P.t),Promise.all(P.a)]);return buildChapter(book,ch,o,P.ids,T,A)}
 const origHTML=(ws,lang,cls='')=>ws?`<div class="orig ${lang} ${cls}" lang="${lang==='heb'?'he':'grc'}">`+ws.map((w,i)=>`<span class="w" data-i="${i}" data-k="${w[1]}" data-m="${esc(w[2])}">${esc(w[0])}</span>`).join(' ')+'</div>':'';
-const trHTML=(id,v,text,d)=>{const a=d.al&&d.al[id]&&d.al[id][v],ch=text.trim().split(/\s+/),ok=a&&a.length===ch.length;
+/* пустой стих: современные переводы опускают стихи, которых нет в древнейших рукописях (Мф 17:21, Деян 8:37…) */
+const EMPTYV='<span class="miss" title="Этого стиха нет в древнейших рукописях; переводчики вынесли его в примечание или опустили">стих опущен в этом переводе</span>';
+const trHTML=(id,v,text,d)=>{if(!String(text||'').trim())return EMPTYV;const a=d.al&&d.al[id]&&d.al[id][v],ch=text.trim().split(/\s+/),ok=a&&a.length===ch.length;
   const fl=FNS[id+'|'+d.book]&&FNS[id+'|'+d.book][d.ch+':'+v],fm={};if(fl)fl.forEach((f,k)=>(fm[f[0]]=fm[f[0]]||[]).push(`<sup class="fn" data-fn="${id}|${d.ch}:${v}|${k}">${esc(f[1]||'•')}</sup>`));
   return ch.map((c,i)=>{const sp=fm[i]?fm[i].join(''):'';
     if(ok&&a[i]>=0)return `<span class="tw" data-t="${id}" data-j="${i}" data-a="${a[i]}">${esc(c)}</span>`+sp;
@@ -220,7 +222,7 @@ function viewA(d){
   return `<article class="pageA">${head()}${chipsHTML(d)}${kintroHTML(d)}<div class="vcards">`+d.verses.map(v=>{
     const ref=`${cur.book}.${cur.ch}.${v}`;
     const txt=p&&d.tr[p]?d.tr[p][v]:null;
-    const left=`<div class="vt">${vnHTML(ref,v)}${txt?trHTML(p,v,txt,d):(p?'<span class="miss">—</span>':'')}`+
+    const left=`<div class="vt">${vnHTML(ref,v)}${txt!=null?trHTML(p,v,txt,d):(p?'<span class="miss">—</span>':'')}`+
      (others.length?`<div class="alts">`+others.map(o=>d.tr[o]&&d.tr[o][v]?`<div><span class="tag">${o}</span>${trHTML(o,v,d.tr[o][v],d)}</div>`:'').join('')+`</div>`:'')+`</div>`;
     const right=wo?`<div class="vo">${d.orig[v]?origHTML(d.orig[v],d.lang):missOrig(d.lang)}</div>`:'';
     return (p?khHTML(d,v):'')+`<div class="vrow ${wo&&p?'':'no-o'}${hlc(ref)}" data-v="${v}" data-ref="${ref}">${p?left+right:`<div class="vo">${vnHTML(ref,v)}${d.orig[v]?origHTML(d.orig[v],d.lang):missOrig(d.lang)}</div>`}</div>`}).join('')+`</div></article>`;
@@ -232,7 +234,7 @@ function viewB(d){
   for(const v of d.verses){const ref=`${cur.book}.${cur.ch}.${v}`,hc=hlc(ref);
     h+=(cols.includes(primary())&&(primary()==='BTI'||primary()==='NET')?khHTML(d,v).replace(/class="kh"/g,'class="kh kwide"'):'')+`<div class="cell n${hc}" data-v="${v}" data-ref="${ref}">${vnHTML(ref,v)}</div>`+cols.map(c=>c==='ORIG'?
       `<div class="cell orig-c${hc}" data-ref="${ref}">${d.orig[v]?origHTML(d.orig[v],d.lang):missOrig(d.lang)}</div>`:
-      `<div class="cell${hc}" data-ref="${ref}">${d.tr[c]&&d.tr[c][v]?trHTML(c,v,d.tr[c][v],d):'<span class="miss">—</span>'}</div>`).join('')}
+      `<div class="cell${hc}" data-ref="${ref}">${d.tr[c]&&d.tr[c][v]!=null?trHTML(c,v,d.tr[c][v],d):'<span class="miss">—</span>'}</div>`).join('')}
   return h+'</div>';
 }
 function viewSplit(d){
@@ -241,7 +243,7 @@ function viewSplit(d){
     const isO=c==='ORIG',name=isO?(d.lang==='heb'?'Иврит · WLC':'Греческий · SBLGNT'):TRS[c].name;
     return `<section class="pane ${isO?'po':(c===primary()?'p0':'')}"><header>${esc(name)}</header><div class="pbody">`+d.verses.map(v=>{
       const ref=`${cur.book}.${cur.ch}.${v}`;
-      return `<p data-v="${v}" data-ref="${ref}" class="${hlc(ref).trim()}">${vnHTML(ref,v)}${isO?(d.orig[v]?origHTML(d.orig[v],d.lang):missOrig(d.lang)):(d.tr[c]&&d.tr[c][v]?trHTML(c,v,d.tr[c][v],d):'<span class="miss">—</span>')}</p>`}).join('')+`</div></section>`}).join('')+`</div>`;
+      return `<p data-v="${v}" data-ref="${ref}" class="${hlc(ref).trim()}">${vnHTML(ref,v)}${isO?(d.orig[v]?origHTML(d.orig[v],d.lang):missOrig(d.lang)):(d.tr[c]&&d.tr[c][v]!=null?trHTML(c,v,d.tr[c][v],d):'<span class="miss">—</span>')}</p>`}).join('')+`</div></section>`}).join('')+`</div>`;
 }
 function initSplit(){
   const bodies=$$('.pbody');if(bodies.length<2)return;let lock=false;
@@ -256,7 +258,7 @@ function viewD(d){
   const p=primary(),others=S.sel.filter(x=>x!=='ORIG'&&x!==p);
   return `<article class="ms">${head()}${chipsHTML(d)}${kintroHTML(d)}`+d.verses.map(v=>{
     const ref=`${cur.book}.${cur.ch}.${v}`,hc=hlc(ref);
-    const mid=p?(d.tr[p]&&d.tr[p][v]?trHTML(p,v,d.tr[p][v],d):'<span class="miss">—</span>'):(d.orig[v]?origHTML(d.orig[v],d.lang):'');
+    const mid=p?(d.tr[p]&&d.tr[p][v]!=null?trHTML(p,v,d.tr[p][v],d):'<span class="miss">—</span>'):(d.orig[v]?origHTML(d.orig[v],d.lang):'');
     return (p?khHTML(d,v):'')+`<div class="row" data-v="${v}" data-ref="${ref}"><div class="lm ${d.lang==='heb'?'heb':''}">${S.sel.includes('ORIG')&&p?(d.orig[v]?origHTML(d.orig[v],d.lang):missOrig(d.lang)):''}</div>`+
       `<div class="mid${hc}">${vnHTML(ref,v)}${mid}</div>`+
       `<div class="rm">${others.map(o=>d.tr[o]&&d.tr[o][v]?`<div><b>${o}</b> ${trHTML(o,v,d.tr[o][v],d)}</div>`:'').join('')}${S.notes[ref]?`<div class="note">${esc(S.notes[ref])}</div>`:''}</div></div>`}).join('')+`</article>`;

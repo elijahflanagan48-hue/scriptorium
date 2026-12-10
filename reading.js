@@ -25,7 +25,7 @@ function viewR(d){
   const tr=d.tr[p];
   if(!tr){h+=`<div class="rsk">`+'<div class="sk"></div>'.repeat(8)+`</div></article>`;return h}
   h+=kintroHTML(d)+`<div class="rtext" lang="${TRS[p].lang==='en'?'en':'ru'}">`;
-  for(const v of d.verses){const txt=tr[v];if(!txt)continue;const ref=`${cur.book}.${cur.ch}.${v}`;
+  for(const v of d.verses){const txt=tr[v];if(txt==null)continue;const ref=`${cur.book}.${cur.ch}.${v}`;
     h+=khHTML(d,v)+`<span class="rv${hlc(ref)}" data-v="${v}" data-ref="${ref}">${vnHTML(ref,v)}${trHTML(p,v,txt,d)}</span>${perVerse?'':' '}`}
   h+=`</div>`;
   h+=`</article>`;

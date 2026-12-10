@@ -33,6 +33,7 @@ for b in idx['books']:
             if ''.join(parts) != w[0] or nseg != len(parts): bad += 1; continue
             cuts, n = [], 0
             for s in parts[:-1]: n += len(s); cuts.append(n)
+            if not all(0 < x < len(w[0]) for x in cuts): bad += 1; continue   # напр. Чис 27:5: «большая» нун выпала из формы
             w.append(cuts); ok += 1
     json.dump(o, open(p, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('words with segments', ok, 'skipped', bad)
