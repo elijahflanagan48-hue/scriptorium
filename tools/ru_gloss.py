@@ -34,8 +34,12 @@ for b in idx['books']:
                 if i < 0 or i >= len(ws) or not ws[i][1]: continue
                 n = STRIP.sub('', w).lower().replace('ё', 'е')
                 if not n or not re.search(r'[а-я]', n): continue
-                k = ws[i][1]; N[k] += 1
+                k = ws[i][1]
                 l, pos = lem(n)
+                m = ws[i][2] or ''
+                core = ([x for x in m[1:].split('/') if x and x[0] != 'S'] or [''])[-1] if m[:1] in 'HA' and m[1:2] != ' ' else m
+                if l in ('и', 'а', 'но', 'да') and not core.startswith('C'): continue   # «и» от приставки ו — не значение слова
+                N[k] += 1
                 C[k][l] += 1
 out = {}
 for k, cnt in C.items():
@@ -48,6 +52,9 @@ for k, cnt in C.items():
         if len(res) >= 3: break
         if n >= (2 if tot >= 6 else 1) and (n / tot >= 0.12 or not res): res.append(l)
     if res: out[k] = ', '.join(res)
+# служебные слова без собственного «перевода»
+out.update({'H0853': '(указатель прямого дополнения)', 'H9005': 'к, для (с местоим. окончанием)', 'H9003': 'в (с местоим. окончанием)',
+            'H9006': 'от, из (с местоим. окончанием)', 'H9002': 'и (с местоим. окончанием)', 'H9004': 'как (с местоим. окончанием)'})
 json.dump(out, open(f'{D}/ru_gloss.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print(len(out), 'strongs;', os.path.getsize(f'{D}/ru_gloss.json') // 1024, 'KB')
 for k in ('G3874', 'G0025', 'G3056', 'H0430', 'H1254', 'G3588', 'G2316', 'H7225'): print(k, out.get(k))

@@ -55,7 +55,7 @@ const DCL=new Promise(r=>document.addEventListener('DOMContentLoaded',()=>r(),{o
   const lv=S.lastV&&S.lastV.b===cur.book&&S.lastV.c===cur.ch?S.lastV.v:0;window.__restoreO=lv&&!h&&S.lastV.o!=null?S.lastV.o:null;
   bind();go(cur.book,cur.ch,h?h.v:lv);
   Sync.init(S,{status:accStatus,applied:()=>{S.last={book:cur.book,ch:cur.ch};save();applyRd();render();if(S.sec==='set')Settings.render()}});
-  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>{try{r.active&&r.active.postMessage('refresh-data')}catch(e){}},8000)).catch(()=>{});
 })();
 addEventListener('hashchange',()=>{const h=parseHash();if(h&&BOOKS.length&&(h.book!==cur.book||h.ch!==cur.ch||h.v))go(h.book,h.ch,h.v)});
 function parseHash(){const m=(location.hash||'').match(/^#([0-9A-Za-z]+)\.(\d+)(?:\.(\d+))?$/);return m&&BI[m[1]]!==undefined?{book:m[1],ch:+m[2],v:m[3]?+m[3]:0}:null}
@@ -298,6 +298,7 @@ async function popWord(anchor,wd,isH,note){
 const refOf=el=>{const r=el.closest('[data-ref]');return r?r.dataset.ref:null};
 function hiClear(){$$('.hi').forEach(x=>x.classList.remove('hi'))}
 function origWord(el){const ref=refOf(el);if(!ref||!CUR)return null;const v=ref.split('.')[2];const ws=CUR.orig[v];return ws?ws[+el.dataset.a]:null}
+let MISS=null;
 function missInfo(el){
   const ref=refOf(el),v=ref.split('.')[2],id=el.dataset.t,j=+el.dataset.j,text=el.textContent;
   if(el.dataset.na==='1')return{na:true,text,id,ref};
@@ -310,8 +311,11 @@ function missInfo(el){
 }
 function missHTML(m,short){
   if(m.na)return `<div class="meta">«${esc(m.text)}»</div><div class="gl">Для этого стиха соответствие слов не определено</div><div class="auto">Не удалось автоматически сопоставить слова перевода со словами оригинала.</div>`;
-  return `<div class="meta">«${esc(m.text)}» — отдельного слова в оригинале нет</div><div class="gl">Добавлено переводом: предлог, союз, связка или местоимение передаются падежом, порядком слов или контекстом.</div>`+
-    (m.wd?`<div class="cnt">рядом: «${esc(m.nbText)}» ← ${esc(m.wd[0])}${short?'':' · клик — статья'}</div>`:'');
+  const pre=m.wd&&/^[HA][^ ]/.test(m.wd[2]||'')?m.wd[2].slice(1).split('/').filter(x=>x&&x[0]!=='S').slice(0,-1).map(x=>x[0]):[];
+  const how=pre.includes('R')||pre.includes('C')||pre.includes('T')?`Похоже, оно передано приставкой (${[pre.includes('C')?'союз ו':'',pre.includes('R')?'предлог':'',pre.includes('T')?'артикль':''].filter(Boolean).join(', ')}) в соседнем слове <b lang="he">${esc(m.wd[0])}</b>.`:
+    'Добавлено переводом: предлог, союз, связка или местоимение передаются в оригинале падежом, окончанием, порядком слов или контекстом.';
+  return `<div class="meta">«${esc(m.text)}» — отдельного слова в оригинале нет</div><div class="gl">${how}</div>`+
+    (m.wd&&!short?`<div class="cnt">рядом: «${esc(m.nbText)}» ← ${esc(m.wd[0])}</div>`:'');
 }
 function popNote(anchor,m){
   const pop=$('#pop');pop.dataset.kind='';pop.innerHTML=missHTML(m,false);pop.hidden=false;
@@ -319,15 +323,15 @@ function popNote(anchor,m){
   let x=Math.min(Math.max(8,r.left+r.width/2-pw/2),innerWidth-pw-8),y=r.bottom+8;if(y+ph>innerHeight-8)y=r.top-ph-8;
   pop.style.left=x+'px';pop.style.top=y+'px';
 }
-const prefetchEl=t=>{if(t.classList.contains('w'))prefetchWord(t.dataset.k);else if(t.classList.contains('tw')&&CUR){const wd=origWord(t);if(wd)prefetchWord(wd[1])}};
+const prefetchEl=t=>{if(t.classList.contains('w')){if(t.dataset.k)prefetchWord(t.dataset.k)}else if(t.classList.contains('tw')&&CUR){const wd=origWord(t);if(wd)prefetchWord(wd[1])}};
 let LASTTAP=null;
 document.addEventListener('touchstart',e=>{const t=e.target.closest&&e.target.closest('.w,.tw,.tw0');if(t){LASTTAP=t;prefetchEl(t)}},{passive:true});
 let LASTTOUCH=0;document.addEventListener('touchstart',()=>{LASTTOUCH=Date.now()},{passive:true,capture:true});
 document.addEventListener('mouseover',e=>{
   if(isM()||Date.now()-LASTTOUCH<1200)return;
-  const t=e.target.closest&&e.target.closest('.w,.tw,.tw0');if(!t)return;
+  const t=e.target.closest&&e.target.closest('.w[data-k],.tw,.tw0');if(!t)return;
   const ref=refOf(t);hiClear();
-  if(t.classList.contains('tw0')){const m=missInfo(t);popNote(t,m);if(m.nb!=null)$$(`[data-ref="${ref}"] .tw[data-j="${m.nb}"]`).forEach(x=>{if(x.dataset.t===t.dataset.t)x.classList.add('hi')});return}
+  if(t.classList.contains('tw0')){const m=missInfo(t);popNote(t,m);t.classList.add('hi');return}
   if(t.classList.contains('w')){
     popWord(t,[t.textContent,t.dataset.k,t.dataset.m],!!t.closest('.heb'));
     if(ref)$$(`[data-ref="${ref}"] .tw[data-a="${t.dataset.i}"]`).forEach(x=>x.classList.add('hi'));
@@ -446,12 +450,14 @@ document.addEventListener('click',async e=>{
     touchSettings();render();return}
   const act=t.closest('[data-act]');if(act){if(act.dataset.act==='texts')textsSheet();return}
   const fnEl=t.closest('.fn');if(fnEl){fnShow(fnEl);return}
-  const w=t.closest('.w');if(w){const ref=refOf(w);inspect([w.textContent,w.dataset.k,w.dataset.m],!!w.closest('.heb'),ref?`[data-ref="${ref}"] .w[data-i="${w.dataset.i}"]`:null,ref?{ref,i:w.dataset.i}:null);return}
+  const w=t.closest('.w');if(w&&w.dataset.k!==undefined){const ref=refOf(w);inspect([w.textContent,w.dataset.k,w.dataset.m],!!w.closest('.heb'),ref?`[data-ref="${ref}"] .w[data-i="${w.dataset.i}"]`:null,ref?{ref,i:w.dataset.i}:null);return}
   const tw=t.closest('.tw');if(tw){const wd=origWord(tw),ref=refOf(tw);if(wd)inspect(wd,CUR.lang==='heb',`[data-ref="${ref}"] .w[data-i="${tw.dataset.a}"]`,{ref,i:tw.dataset.a});return}
-  const t0=t.closest('.tw0');if(t0){const m=missInfo(t0);
-    if(m.wd){const pins=`[data-ref="${m.ref}"] .w[data-i="${m.a}"]`;inspect(m.wd,CUR.lang==='heb',pins,{ref:m.ref,i:m.a,missing:m})}
-    else{INSP=null;$('#inspBody').innerHTML=`<div class="insp-empty">${missHTML(m,true)}</div>`;openInsp()}
+  /* слово перевода без пары в оригинале: показываем только пояснение (НЕ статью соседнего слова);
+     статью соседнего слова можно открыть отдельной кнопкой */
+  const t0=t.closest('.tw0');if(t0){const m=missInfo(t0);MISS=m;INSP=null;
+    $('#inspBody').innerHTML=`<div class="insp-empty miss">${missHTML(m,true)}${m.wd?`<button class="pill missopen" data-missopen>Открыть слово оригинала рядом: ${esc(m.wd[0].replace(/[׃׀־,.;:·⸀⸂⸃]/g,''))}</button>`:''}</div>`;openInsp();
     return}
+  if(t.closest('[data-missopen]')&&MISS&&MISS.wd){const m=MISS;inspect(m.wd,CUR.lang==='heb',`[data-ref="${m.ref}"] .w[data-i="${m.a}"]`,{ref:m.ref,i:m.a,missing:m});return}
   const rm=t.closest('[data-rm]');if(rm){S.sel=S.sel.filter(x=>x!==rm.dataset.rm);save();render();return}
   if(t.id==='scrim'){closeInsp();document.body.classList.remove('drawer')}
 });
