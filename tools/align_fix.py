@@ -7,6 +7,8 @@
 соседнего слова. Правила ниже убирают такие связи (слово становится «без отдельного слова в оригинале»), а для
 местоимений по возможности находят верное слово (суффикс -ֵנוּ, μου, σου, αὐτοῦ и т. п.).
 
+Правила (для каждого стиха); правило 6 — заполнение: местоимение без пары привязывается к окончанию/местоимению/глаголу
+рядом с соседним словом (лицо и число должны совпасть).
 Правила (для каждого стиха):
  1. Местоимения (я/мой/наш/его/свой…, I/my/his…): связь допустима, только если слово оригинала — местоимение того же лица,
     слово с местоименным суффиксом того же лица (иврит), или глагол того же лица (для личных «я, ты, он, мы…»).
@@ -30,6 +32,11 @@ RU_PRON = {'я': 1, 'мой': 1, 'мы': 1, 'наш': 1, 'ты': 2, 'твой': 
            'свой': 0, 'себя': 0}
 RU_FORM = {'его': 3, 'ее': 3, 'её': 3, 'их': 3, 'нем': 3, 'нём': 3, 'ней': 3, 'них': 3, 'ним': 3, 'ними': 3, 'нему': 3, 'него': 3, 'неё': 3, 'нее': 3, 'ей': 3, 'им': 3, 'ему': 3}
 RU_SUBJ = {'я', 'мы', 'ты', 'вы', 'он', 'она', 'оно', 'они'}
+# число местоимения (s — ед., p — мн.; для притяжательных — число владельца). «им», «ним» неоднозначны.
+RU_NUM_L = {'я': 's', 'мой': 's', 'ты': 's', 'твой': 's', 'он': 's', 'она': 's', 'оно': 's', 'мы': 'p', 'наш': 'p', 'вы': 'p', 'ваш': 'p', 'они': 'p'}
+RU_NUM_F = {'их': 'p', 'них': 'p', 'ими': 'p', 'ними': 'p', 'им': None, 'ним': None}
+EN_NUM = {**{w: 's' for w in 'i me my mine myself thou thee thy thine thyself he him his himself she her hers herself it its itself'.split()},
+          **{w: 'p' for w in 'we us our ours ourselves they them their theirs themselves ye'.split()}}
 EN_PRON = {'i': 1, 'me': 1, 'my': 1, 'mine': 1, 'myself': 1, 'we': 1, 'us': 1, 'our': 1, 'ours': 1, 'ourselves': 1,
            'thou': 2, 'thee': 2, 'thy': 2, 'thine': 2, 'thyself': 2, 'you': 2, 'ye': 2, 'your': 2, 'yours': 2, 'yourself': 2, 'yourselves': 2,
            'he': 3, 'him': 3, 'his': 3, 'himself': 3, 'she': 3, 'her': 3, 'hers': 3, 'herself': 3, 'it': 3, 'its': 3, 'itself': 3,
@@ -63,22 +70,34 @@ def gcase(m):
     if ' ' not in (m or '') or not m.startswith('RP'): return ''
     c = m.split(' ')[1][4:5]
     return c if c in 'NGDAV' else ''
-def pron_ok(w, p, subj, strict=False, nom=None):
+def onum(m):
+    """число слова оригинала для сверки с местоимением: из суффикса (иврит), формы местоимения или глагола"""
+    if is_heb(m):
+        return None
+    sp = m.split(' ')[1] if ' ' in (m or '') else ''
+    return {'S': 's', 'P': 'p'}.get(sp[5:6]) if len(sp) > 5 else None
+def hnum(seg, idx):
+    c = seg[idx:idx + 1] if len(seg) > idx else ''
+    return {'s': 's', 'p': 'p', 'd': 'p'}.get(c)
+def num_ok(a, b): return a is None or b is None or a == b
+def pron_ok(w, p, subj, strict=False, nom=None, nm=None):
     """Может ли местоимение лица p (0 = любое) переводить слово оригинала w=[форма, Стронг, морфология].
     strict — для поиска нового слова: только личные местоимения, суффиксы и глаголы."""
     k, m = num(w[1]), w[2] or ''
     if is_heb(m):
         segs = hsegs(m); core = hcore(m)
-        for s in segs:
-            if s.startswith('Sp') and len(s) > 2 and (p == 0 or s[2] == str(p)): return True
-        if core.startswith('Pp') and len(core) > 2 and (p == 0 or core[2] == str(p)): return True
+        if not (strict and nom):   # «я, он, мы…» не переводят окончание существительного
+            for s in segs:
+                if s.startswith('Sp') and len(s) > 2 and (p == 0 or s[2] == str(p)) and num_ok(nm, hnum(s, 4)): return True
+        if core.startswith('Pp') and len(core) > 2 and (p == 0 or core[2] == str(p)) and num_ok(nm, hnum(core, 4)): return True
         if not strict and core[:2] in ('Pd', 'Pr', 'Pi', 'Pf') and p in (0, 3): return True
-        if subj and core.startswith('V') and len(core) > 3 and (p == 0 or core[3] == str(p)): return True
+        if subj and core.startswith('V') and len(core) > 3 and core[3] in '123' and (p == 0 or core[3] == str(p)) and num_ok(nm, hnum(core, 5)): return True
         if not strict and p in (0, 3) and k in (5315, 6106): return True   # «себя» = נֶפֶשׁ / עֶצֶם
         return False
     pos = m[:2]
     gc = gcase(m)
     if nom is not None and gc and ((gc == 'N') != bool(nom)): return False   # «он» ≠ αὐτοῦ, «его» ≠ αὐτός
+    if not num_ok(nm, onum(m)): return False
     if k in G_P1: return p in (0, 1)
     if k in G_P2: return p in (0, 2)
     if k in (846, 848, 1438) or pos == 'RP': return p in (0, 3)
@@ -122,11 +141,13 @@ def tok_info(chunk, lang):
         elif l in RU_PRON: pron, subj = RU_PRON[l], n in RU_SUBJ
         else: pron, subj = None, False
         nom = n in RU_SUBJ   # я, ты, он, мы, вы, они — именительный
-        return dict(n=n, l=l, c=c, pron=pron, subj=subj, nom=nom, neg=n in NEG_RU, conj=n in CONJ_RU)
+        nm = RU_NUM_F[n] if n in RU_NUM_F else RU_NUM_L.get(l) if pron is not None else None
+        if n in ('его', 'него', 'ему', 'нему', 'нем', 'нём', 'ее', 'её', 'нее', 'неё', 'ей', 'ней'): nm = 's'
+        return dict(n=n, l=l, c=c, pron=pron, subj=subj, nom=nom, nm=nm, neg=n in NEG_RU, conj=n in CONJ_RU)
     l = L.lemma(n, 'en')
     pron = EN_PRON.get(n)
     nom = None if n in ('you', 'it', 'her') else (n in EN_SUBJ)
-    return dict(n=n, l=l, c=None, pron=pron, subj=n in EN_SUBJ, nom=nom, neg=n in NEG_EN, conj=n in CONJ_EN)
+    return dict(n=n, l=l, c=None, pron=pron, subj=n in EN_SUBJ, nom=nom, nm=EN_NUM.get(n), neg=n in NEG_EN, conj=n in CONJ_EN)
 
 # ---------- основной проход ----------
 def run(tid):
@@ -170,7 +191,7 @@ def run(tid):
                     if i >= len(ws): a[j] = -1; st['bad_index'] += 1; continue
                     x, w = I[j], ws[i]
                     if not x: continue
-                    if x.get('pron') is not None and not pron_ok(w, x['pron'], x['subj'], False, x.get('nom')): a[j] = -2; st['pron'] += 1; continue
+                    if x.get('pron') is not None and not pron_ok(w, x['pron'], x['subj'], False, x.get('nom'), x.get('nm')): a[j] = -2; st['pron'] += 1; continue
                     if x.get('neg') and not neg_ok(w): a[j] = -1; st['neg'] += 1; continue
                     if x.get('conj') and not conj_ok(w): a[j] = -1; st['conj'] += 1; continue
                     if lang == 'ru' and x.get('c') and not x.get('pron') is not None:
@@ -180,23 +201,27 @@ def run(tid):
                             if (rc in 'NAV') != (oc in 'NAV'):
                                 pre = {s[:1] for s in hsegs(w[2])[:-1]}
                                 if not (rc == 'F' and pre & {'R', 'C'}): a[j] = -1; st['rare'] += 1
-                # местоимения: ищем верное слово рядом с соседями
+                # местоимения: ищем верное слово рядом с соседями — и для снятых связей (-2),
+                # и для местоимений, которые не были привязаны вовсе (правило 6: «сердца своего» -> окончание לִבּוֹ)
+                for j in range(len(a)):
+                    if a[j] == -1 and a0[j] < 0 and I[j] and I[j].get('pron') is not None: a[j] = -3
                 used = {i for i in a if i >= 0}
                 for j in range(len(a)):
-                    if a[j] != -2: continue
+                    if a[j] not in (-2, -3): continue
+                    fill = a[j] == -3
                     a[j] = -1; x = I[j]; anchors = []
-                    for d in (1, -1, 2, -2):
+                    for d in ((1, -1) if fill else (1, -1, 2, -2)):
                         jj = j + d
                         if 0 <= jj < len(a) and a[jj] >= 0: anchors.append(a[jj])
                     if not anchors: continue
                     best = None
                     for i2, w2 in enumerate(ws):
                         dist = min(abs(i2 - an) for an in anchors)
-                        if dist > 3 or not pron_ok(w2, x['pron'], x['subj'], True, x.get('nom')): continue
+                        if dist > (2 if fill else 3) or not pron_ok(w2, x['pron'], x['subj'], True, x.get('nom'), x.get('nm')): continue
                         # слово уже занято другим словом перевода — можно, только если это сосед (суффикс при существительном)
                         if i2 in used and i2 not in anchors: continue
                         if best is None or dist < best[0]: best = (dist, i2)
-                    if best: a[j] = best[1]; used.add(best[1]); st['pron_relink'] += 1
+                    if best: a[j] = best[1]; used.add(best[1]); st['pron_fill' if fill else 'pron_relink'] += 1
                 # одно слово оригинала — один связный кусок перевода
                 pos = collections.defaultdict(list)
                 for j, i in enumerate(a):

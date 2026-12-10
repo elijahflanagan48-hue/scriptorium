@@ -24,7 +24,7 @@ const Sync=(()=>{
     return j;
   }
   /* версия закрытых данных: при её смене сохранённые на устройстве выравнивания закрытых переводов перекачиваются заново */
-  const PV='2026-12-10b';
+  const PV='2026-12-10c';
   let pvReady=Promise.resolve();
   try{if(localStorage.getItem('adfontes.pv')!==PV)pvReady=PC.dropPrefix(['align/','t2s/']).then(()=>{try{localStorage.setItem('adfontes.pv',PV)}catch(e){}})}catch(e){}
   function init(state,h){

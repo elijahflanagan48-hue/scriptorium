@@ -6,7 +6,7 @@ self.addEventListener('install',()=>self.skipWaiting());
 /* Обновление данных: когда меняются уже сохранённые на устройстве файлы (выравнивание слов, оглавление),
    увеличиваем DV и перечисляем изменённые папки в DRX — после обновления приложения они тихо перекачиваются в фоне.
    Без этого старые копии из кэша показывались бы до следующего открытия каждой главы. */
-const DV='2026-12-10',DRX=/\/data\/(index\.json|ru_gloss\.json|alc\/|align\/|wr\/|t2s\/|trc\/RST\/Ps\/|tr\/RST\/Ps\.json)/;
+const DV='2026-12-10b',DRX=/\/data\/(index\.json|ru_gloss\.json|alc\/|align\/|wr\/|t2s\/|ix\/)/;
 async function refreshData(){
   const c=await caches.open(V),mk=new Request('./__data_version');const m=await c.match(mk);if(m&&(await m.text())===DV)return;
   const keys=(await c.keys()).filter(r=>DRX.test(new URL(r.url).pathname));let i=0;

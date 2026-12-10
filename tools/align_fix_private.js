@@ -10,6 +10,14 @@ const RU_PRON={"я":[1,1],"меня":[1,0],"мне":[1,0],"мной":[1,0],"мн
 const EN_PRON={i:1,me:1,my:1,mine:1,myself:1,we:1,us:1,our:1,ours:1,ourselves:1,thou:2,thee:2,thy:2,thine:2,thyself:2,you:2,ye:2,your:2,yours:2,yourself:2,yourselves:2,
   he:3,him:3,his:3,himself:3,she:3,her:3,hers:3,herself:3,it:3,its:3,itself:3,they:3,them:3,their:3,theirs:3,themselves:3};
 const EN_SUBJ=new Set(['i','we','thou','ye','you','he','she','it','they']);
+const EN_NUM={};'i me my mine myself thou thee thy thine thyself he him his himself she her hers herself it its itself'.split(' ').forEach(w=>EN_NUM[w]='s');'we us our ours ourselves they them their theirs themselves ye'.split(' ').forEach(w=>EN_NUM[w]='p');
+const RU_NUM_L={'я':'s','мой':'s','ты':'s','твой':'s','он':'s','она':'s','оно':'s','мы':'p','наш':'p','вы':'p','ваш':'p','они':'p'};
+/* число по форме (для притяжательных — число владельца); null — неоднозначно */
+function ruNum(n){if(['их','них','ими','ними'].includes(n))return'p';if(n==='им'||n==='ним')return null;
+  if(['его','него','ему','нему','нем','ее','нее','ей','ней'].includes(n))return's';
+  for(const [k,v] of [['мо','s'],['тво','s'],['наш','p'],['ваш','p']])if(n.startsWith(k)&&RU_PRON[n])return v;
+  if(['я','меня','мне','мной','мною','ты','тебя','тебе','тобой','тобою','он','она','оно','ею','нею'].includes(n))return's';
+  if(['мы','нас','нам','нами','вы','вас','вам','вами','они'].includes(n))return'p';return null}
 const NEG={ru:new Set(['не','ни','нет','нету']),en:new Set(['not','no','nor','neither','never'])};
 const CONJ={ru:new Set(['и','а','но']),en:new Set(['and','but'])};
 const G_P1=new Set([2504,1473,1700,1691,3427,3165,3450,1698,2248,2249,2254,2257,1699,2251,1683]);
@@ -24,17 +32,20 @@ const isHeb=m=>!!m&&/^[HA]/.test(m)&&m[1]!==' ';
 const hsegs=m=>isHeb(m)?m.slice(1).split('/'):[];
 const hcore=m=>{const c=hsegs(m).filter(x=>x&&x[0]!=='S');return c.length?c[c.length-1]:''};
 const gcase=m=>{if(!m||!m.startsWith('RP')||m.indexOf(' ')<0)return'';const c=m.split(' ')[1][4]||'';return 'NGDAV'.includes(c)&&c?c:''};
-function pronOk(w,p,subj,strict,nom){
+const onum=m=>{if(isHeb(m))return null;const sp=m&&m.indexOf(' ')>=0?m.split(' ')[1]:'';return({S:'s',P:'p'})[sp[5]]||null};
+const hnum=(seg,i)=>({s:'s',p:'p',d:'p'})[seg[i]]||null;const numOk=(a,b)=>a==null||b==null||a===b;
+function pronOk(w,p,subj,strict,nom,nm){
   const k=num(w[1]),m=w[2]||'';
   if(isHeb(m)){const core=hcore(m);
-    for(const s of hsegs(m))if(s.startsWith('Sp')&&s.length>2&&(p===0||s[2]===String(p)))return true;
-    if(core.startsWith('Pp')&&core.length>2&&(p===0||core[2]===String(p)))return true;
+    if(!(strict&&nom))for(const s of hsegs(m))if(s.startsWith('Sp')&&s.length>2&&(p===0||s[2]===String(p))&&numOk(nm,hnum(s,4)))return true;
+    if(core.startsWith('Pp')&&core.length>2&&(p===0||core[2]===String(p))&&numOk(nm,hnum(core,4)))return true;
     if(!strict&&['Pd','Pr','Pi','Pf'].includes(core.slice(0,2))&&(p===0||p===3))return true;
-    if(subj&&core.startsWith('V')&&core.length>3&&(p===0||core[3]===String(p)))return true;
+    if(subj&&core.startsWith('V')&&core.length>3&&'123'.includes(core[3])&&(p===0||core[3]===String(p))&&numOk(nm,hnum(core,5)))return true;
     if(!strict&&(p===0||p===3)&&(k===5315||k===6106))return true;
     return false}
   const pos=m.slice(0,2),gc=gcase(m);
   if(nom!==null&&nom!==undefined&&gc&&((gc==='N')!==!!nom))return false;
+  if(!numOk(nm,onum(m)))return false;
   if(G_P1.has(k))return p===0||p===1;
   if(G_P2.has(k))return p===0||p===2;
   if(k===846||k===848||k===1438||pos==='RP')return p===0||p===3;
@@ -45,8 +56,8 @@ const negOk=w=>{const k=num(w[1]),m=w[2]||'';return isHeb(m)?(H_NEG.has(k)||hcor
 const conjOk=w=>{const k=num(w[1]),m=w[2]||'';return isHeb(m)?(hsegs(m).some(s=>s[0]==='C')||H_CONJ.has(k)):(G_CONJ.has(k)||m[0]==='C')};
 const norm=c=>c.replace(/^[^\p{L}\p{N}_]+|[^\p{L}\p{N}_]+$/gu,'').toLowerCase().replace(/’/g,"'").replace(/ё/g,'е');
 function info(c,lang){const n=norm(c);if(!n)return null;
-  if(lang==='ru'){const r=RU_PRON[n];return{n,pron:r?r[0]:null,subj:!!(r&&r[1]),nom:r?!!r[1]:null,neg:NEG.ru.has(n),conj:CONJ.ru.has(n)}}
-  const p=EN_PRON[n];return{n,pron:p===undefined?null:p,subj:EN_SUBJ.has(n),nom:(n==='you'||n==='it'||n==='her')?null:EN_SUBJ.has(n),neg:NEG.en.has(n),conj:CONJ.en.has(n)}}
+  if(lang==='ru'){const r=RU_PRON[n];return{n,pron:r?r[0]:null,subj:!!(r&&r[1]),nom:r?!!r[1]:null,nm:r?ruNum(n):null,neg:NEG.ru.has(n),conj:CONJ.ru.has(n)}}
+  const p=EN_PRON[n];return{n,pron:p===undefined?null:p,subj:EN_SUBJ.has(n),nom:(n==='you'||n==='it'||n==='her')?null:EN_SUBJ.has(n),nm:EN_NUM[n]||null,neg:NEG.en.has(n),conj:CONJ.en.has(n)}}
 /* books: {Книга:{tr:{глава:{стих:текст}}, al:{глава:{стих:[...]}}, orig:{глава:{стих:[[форма,Стронг,морф],...]}}}} — al меняется на месте */
 function fix(lang,books){
   const st={},inc=k=>st[k]=(st[k]||0)+1,cl=new Map(),ck=new Map(),clk=new Map(),I=new Map();
@@ -61,16 +72,18 @@ function fix(lang,books){
     const a0=a.slice(),X=ch.map(inf);
     for(let j=0;j<a.length;j++){const i=a[j];if(i<0)continue;if(i>=ws.length){a[j]=-1;inc('bad_index');continue}
       const x=X[j],w=ws[i];if(!x.n)continue;
-      if(x.pron!==null&&x.pron!==undefined&&!pronOk(w,x.pron,x.subj,false,x.nom)){a[j]=-2;inc('pron');continue}
+      if(x.pron!==null&&x.pron!==undefined&&!pronOk(w,x.pron,x.subj,false,x.nom,x.nm)){a[j]=-2;inc('pron');continue}
       if(x.neg&&!negOk(w)){a[j]=-1;inc('neg');continue}
       if(x.conj&&!conjOk(w)){a[j]=-1;inc('conj');continue}}
+    /* правило 6: местоимения без пары — к окончанию/местоимению/глаголу рядом с соседним словом */
+    for(let j=0;j<a.length;j++)if(a[j]===-1&&a0[j]<0&&X[j].pron!=null)a[j]=-3;
     const used=new Set(a.filter(i=>i>=0));
-    for(let j=0;j<a.length;j++){if(a[j]!==-2)continue;a[j]=-1;const x=X[j],an=[];
-      for(const d of [1,-1,2,-2]){const jj=j+d;if(jj>=0&&jj<a.length&&a[jj]>=0)an.push(a[jj])}
+    for(let j=0;j<a.length;j++){if(a[j]!==-2&&a[j]!==-3)continue;const fill=a[j]===-3;a[j]=-1;const x=X[j],an=[];
+      for(const d of (fill?[1,-1]:[1,-1,2,-2])){const jj=j+d;if(jj>=0&&jj<a.length&&a[jj]>=0)an.push(a[jj])}
       if(!an.length)continue;let best=null;
-      ws.forEach((w2,i2)=>{const dist=Math.min(...an.map(q=>Math.abs(i2-q)));if(dist>3||!pronOk(w2,x.pron,x.subj,true,x.nom))return;
+      ws.forEach((w2,i2)=>{const dist=Math.min(...an.map(q=>Math.abs(i2-q)));if(dist>(fill?2:3)||!pronOk(w2,x.pron,x.subj,true,x.nom,x.nm))return;
         if(used.has(i2)&&!an.includes(i2))return;if(!best||dist<best[0])best=[dist,i2]});
-      if(best){a[j]=best[1];used.add(best[1]);inc('pron_relink')}}
+      if(best){a[j]=best[1];used.add(best[1]);inc(fill?'pron_fill':'pron_relink')}}
     const pos=new Map();a.forEach((i,j)=>{if(i>=0){if(!pos.has(i))pos.set(i,[]);pos.get(i).push(j)}});const moved=new Set();
     for(const [i,js] of [...pos]){if(js.length<2)continue;const g=[[js[0]]];
       for(const j of js.slice(1)){if(j-g[g.length-1][g[g.length-1].length-1]<=2)g[g.length-1].push(j);else g.push([j])}
@@ -101,9 +114,10 @@ const ORIG={};const orig=async b=>ORIG[b]||(ORIG[b]=(await (await fetch('data/or
 async function run(ids,opt={}){const log=(...a)=>{console.log('[align-fix]',...a);opt.onlog&&opt.onlog(a.join(' '))};const rep={};
   for(const id of ids){const t=root.TRS&&root.TRS[id];if(!t){log(id,'нет в списке переводов — пропуск');continue}
     const lang=t.lang||(/^(NET|NKJV)$/.test(id)?'en':'ru'),books={};
-    for(const b of t.books){const [tr,al]=await Promise.all([pget('tr/'+id+'/'+b),pget('align/'+id+'/'+b)]);if(tr&&al)books[b]={tr,al,orig:await orig(b),raw:JSON.stringify(al)}}
+    for(const b of t.books){const [tr,al0,bak]=await Promise.all([pget('tr/'+id+'/'+b),pget('align/'+id+'/'+b),pget('bak/align/'+id+'/'+b)]);
+      const al=bak||al0;   /* всегда от исходного выравнивания: правила рассчитаны на один проход */if(tr&&al)books[b]={tr,al,orig:await orig(b),raw:JSON.stringify(al),cur:JSON.stringify(al0)}}
     log(id,'загружено книг',Object.keys(books).length);
-    const r=fix(lang,books);log(id,JSON.stringify(r.st),'изменено книг',r.changed.length);rep[id]=r.st;
+    const r=fix(lang,books);for(const b in books)if(JSON.stringify(books[b].al)!==books[b].cur&&!r.changed.includes(b))r.changed.push(b);log(id,JSON.stringify(r.st),'изменено книг',r.changed.length);rep[id]=r.st;
     if(opt.dry)continue;
     for(const b of r.changed){if(!(await pget('bak/align/'+id+'/'+b)))await pput('bak/align/'+id+'/'+b,books[b].raw);await pput('align/'+id+'/'+b,books[b].al)}
     const t2=JSON.stringify(r.t2s);if(t2.length<19e5)await pput('t2s/'+id,t2);
