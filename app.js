@@ -163,7 +163,7 @@ async function render(scrollV){
     if(t!==token||st<=stage)return;const first=!stage,y0=scrollY,same=R.dataset.bc===book+'.'+ch;stage=st;CUR=d;
     if(R._ck!==ck){R._ck=ck;R.classList.remove('enter');void R.offsetWidth;R.classList.add('enter')}
     R.innerHTML=({R:viewR,A:viewA,B:viewB,D:viewD}[LY()]||viewR)(d)+navHTML();R.dataset.bc=book+'.'+ch;R._tt=Date.now();
-    renderBar();initSplit();
+    renderBar();initSplit();setDStrip();
     const el=scrollV?$(`[data-v="${scrollV}"]`,R):null;
     if(el){const ro=window.__restoreO;
       if(ro!=null){const put=()=>{const e2=$(`[data-v="${scrollV}"]`,R);if(!e2)return;e2.scrollIntoView({block:'start'});scrollBy(0,e2.getBoundingClientRect().top-ro);return scrollY};
@@ -648,7 +648,14 @@ function showSec(s,fromNav){
 const SCR={};
 /* подпись вверху при чтении: глава и перевод */
 function trLbl(){const p=typeof primary==='function'?primary():null,t=p&&TRS[p];if(!t)return'';return t.lang==='ru'?t.name.split(' ')[0]:p}
-function setMini(){const m=$('#miniT');if(!m||typeof cur==='undefined')return;const l=trLbl();m.innerHTML=esc(`${bookRu(cur.book)} ${cur.ch}`)+(l?` <small class="mtr">· ${esc(l)}</small>`:'')}
+function setMini(){const m=$('#miniT');if(!m||typeof cur==='undefined')return;const l=trLbl();m.innerHTML=esc(`${bookRu(cur.book)} ${cur.ch}`)+(l?` <small class="mtr">· ${esc(l)}</small>`:'');setDStrip()}
+/* тонкая полоска сверху на компьютере: книга, глава и переводы — видна, когда заголовок главы ушёл вверх */
+function setDStrip(){const d=$('#dsT');if(!d||typeof cur==='undefined')return;const tr=S.sel.filter(x=>x!=='ORIG'&&TRS[x]),p=tr[0];
+  const one=LY()==='R';const names=(one?tr.slice(0,1):tr).map((id,i)=>i===0?TRS[id].name.replace(/ \(.*\)/,''):shortName(id));if(!one&&S.sel.includes('ORIG'))names.push(BOOKS[BI[cur.book]].testament==='OT'?'Иврит':'Греческий');
+  d.innerHTML=`<b>${esc(bookRu(cur.book))} ${cur.ch}</b>`+(names.length?`<span>${names.map(esc).join(' · ')}</span>`:'');updDStrip()}
+function updDStrip(){const h=$('#reader .ch-head,#reader .rhead2');const on=S.sec==='read'&&scrollY>20&&!document.body.classList.contains('bkmode')&&!!h&&h.offsetHeight>0&&h.getBoundingClientRect().bottom<(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top'))||60);document.body.classList.toggle('ds-on',on)}
+addEventListener('scroll',()=>{if(S.sec==='read')updDStrip()},{passive:true});
+document.addEventListener('click',e=>{if(e.target.closest('#dsT'))scrollTo({top:0,behavior:'smooth'})});
 function renderTabs(){
   const el=$('#tabs');if(!el)return;
   el.innerHTML=S.tabs.map((r,i)=>`<button class="tab g-${genreOf(r.book)} ${i===S.tab?'on':''}" data-tab="${i}" role="tab" title="${esc(bookRu(r.book))} ${r.ch}"><span class="gdot"></span>${esc(bookAb(r.book))} ${r.ch}${S.tabs.length>1?`<span class="x" data-tabx="${i}" role="button" aria-label="Закрыть вкладку">✕</span>`:''}</button>`).join('')+

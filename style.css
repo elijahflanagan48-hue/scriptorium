@@ -1230,3 +1230,16 @@ html.ipad #side .chs{grid-template-columns:repeat(6,minmax(0,1fr))}
   .nbtext{font-size:17px}.nbtitle{font-size:23px}
 }
 @media(min-width:900px){.nbtb{flex-wrap:wrap;overflow:visible;row-gap:4px}}
+/* ---------- тонкая полоска с книгой и переводом при чтении (компьютер, планшет) ---------- */
+#dstrip{position:sticky;top:var(--top);z-index:30;height:0;display:none}
+body.sec-read #dstrip{display:block}
+#dsT{position:absolute;left:0;right:0;top:0;height:34px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 24px;
+  background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px);
+  border-bottom:1px solid color-mix(in srgb,var(--line) 85%,transparent);font:700 13.5px var(--ui);color:var(--ink);white-space:nowrap;overflow:hidden;
+  opacity:0;transform:translateY(-8px);pointer-events:none;transition:opacity .2s,transform .22s var(--ease,ease)}
+#dsT b{font-weight:800}#dsT span{color:var(--mute);font-weight:600;overflow:hidden;text-overflow:ellipsis}#dsT span::before{content:'·';margin-right:10px;opacity:.6}
+#dsT:hover b{color:var(--accent-ink)}
+#dsP{position:absolute;left:0;top:33px;height:2px;width:calc(var(--rp,0)*100%);background:var(--accent);border-radius:0 2px 2px 0;opacity:0;transition:opacity .2s,width .15s linear;pointer-events:none}
+body.sec-read.ds-on #dsT{opacity:1;transform:none;pointer-events:auto}body.sec-read.ds-on #dsP{opacity:.8}
+body.bkmode #dstrip{display:none}
+@media(max-width:820px),(pointer:coarse) and (max-height:500px){#dstrip{display:none!important}}
