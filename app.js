@@ -44,7 +44,7 @@ const DCL=new Promise(r=>document.addEventListener('DOMContentLoaded',()=>r(),{o
   if(!IDX){document.body.innerHTML='<p style="padding:40px;font-family:sans-serif">Не найдены файлы данных. Запустите приложение через сервер: в папке приложения выполните <code>python3 -m http.server 8000</code> и откройте <code>http://localhost:8000</code>.</p>';return}
   BOOKS=IDX.books;BOOKS.forEach((b,i)=>BI[b.id]=i);IDX.translations.forEach(t=>TRS[t.id]=t);trSort();
   PEND=S.sel.includes('BTI');if(S.sel.some(x=>PRIVT.some(p=>p[0]===x)))S.wantSel=[...S.sel];S.sel=S.sel.filter(x=>x==='ORIG'||TRS[x]);if(!S.sel.length)S.sel=['ORIG','RST'];
-  if(!S.recent)S.recent=[];if(!S.wnotes)S.wnotes={};if(!S.fix)S.fix={};if(!S.ts)S.ts={};if(!S.qhist)S.qhist=[];if(!S.saved)S.saved=[];if(S.side===undefined)S.side=true;
+  if(!S.recent)S.recent=[];if(!S.wnotes)S.wnotes={};if(!S.fix)S.fix={};if(!S.nb)S.nb={};if(!S.ts)S.ts={};if(!S.qhist)S.qhist=[];if(!S.saved)S.saved=[];if(S.side===undefined)S.side=true;
   if(!S.rmode){S.rmode=1;S.layout='R'}if(!S.done)S.done={};
   if(BI[cur.book]===undefined)cur={book:'Gen',ch:1};
   const h=navigator.standalone?null:parseHash();if(h)cur=h;
@@ -54,7 +54,7 @@ const DCL=new Promise(r=>document.addEventListener('DOMContentLoaded',()=>r(),{o
   if(!S.lvFix){S.lastV=null;S.lvFix=1}
   const lv=S.lastV&&S.lastV.b===cur.book&&S.lastV.c===cur.ch?S.lastV.v:0;window.__restoreO=lv&&!h&&S.lastV.o!=null?S.lastV.o:null;
   bind();go(cur.book,cur.ch,h?h.v:lv);
-  Sync.init(S,{status:accStatus,applied:()=>{FIXI=null;S.last={book:cur.book,ch:cur.ch};save();applyRd();render();if(S.sec==='set')Settings.render()}});
+  Sync.init(S,{status:accStatus,applied:()=>{FIXI=null;S.last={book:cur.book,ch:cur.ch};save();applyRd();render();if(S.sec==='set')Settings.render();if(typeof NB!=='undefined')NB.applied()}});
   if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>{try{r.active&&r.active.postMessage('refresh-data')}catch(e){}},8000)).catch(()=>{});
 })();
 addEventListener('hashchange',()=>{const h=parseHash();if(h&&BOOKS.length&&(h.book!==cur.book||h.ch!==cur.ch||h.v))go(h.book,h.ch,h.v)});
@@ -467,7 +467,7 @@ function verseMenu(el){
   const ref=el.dataset.ref,[b,c,v]=ref.split('.'),menu=$('#menu');
   menu.innerHTML=`<div class="ref">${esc(bookAb(b))} ${c}:${v}</div><div class="cols">`+
    [['1','--hl1'],['2','--hl2'],['3','--hl3'],['4','--hl4']].map(([n,cv])=>`<button data-c="${n}" style="background:var(${cv})" title="Выделить"></button>`).join('')+
-   `<button data-c="0" title="Снять выделение" style="border:1px solid var(--line)">✕</button></div><textarea placeholder="Заметка к стиху…">${esc(S.notes[ref]||'')}</textarea><div class="acts"><button id="mCopy">Копировать</button>${navigator.share?'<button id="mShare">Поделиться</button>':''}<button id="mClose">Закрыть</button></div>`;
+   `<button data-c="0" title="Снять выделение" style="border:1px solid var(--line)">✕</button></div><textarea placeholder="Заметка к стиху…">${esc(S.notes[ref]||'')}</textarea><div class="acts"><button id="mNb" title="Прикрепить стих к заметке в блокноте">В блокнот</button><button id="mCopy">Копировать</button>${navigator.share?'<button id="mShare">Поделиться</button>':''}<button id="mClose">Закрыть</button></div>`;
   menu.hidden=false;const r=el.getBoundingClientRect();menu.style.left=Math.min(Math.max(8,r.left),innerWidth-300)+'px';menu.style.top=Math.min(r.bottom+8,innerHeight-260)+'px';
   menu.dataset.ref=ref;
 }
@@ -487,6 +487,7 @@ document.addEventListener('click',async e=>{
     const bc=t.closest('[data-c]'),ref=$('#menu').dataset.ref;
     if(bc){const n=bc.dataset.c;if(n==='0')delete S.hl[ref];else S.hl[ref]=n;stamp('h:'+ref);applyHl(ref)}
     if(t.id==='mClose')$('#menu').hidden=true;
+    if(t.id==='mNb'){$('#menu').hidden=true;NB.pick({k:'b',r:ref,e:0});return}
     if(t.id==='mShare'){const [b,c,v]=ref.split('.'),d=await loadChapter(b,+c),p=primary();const tx=p&&d.tr[p]&&d.tr[p][v]||'';navigator.share({text:`${tx}\n— ${bookRu(b)} ${c}:${v}${p?' ('+shortName(p)+')':''}`,url:location.origin+location.pathname+`#${b}.${c}.${v}`}).catch(()=>{})}
     if(t.id==='mCopy'){const [b,c,v]=ref.split('.'),d=await loadChapter(b,+c),p=primary();const tx=p&&d.tr[p]&&d.tr[p][v]||'';navigator.clipboard&&navigator.clipboard.writeText(`${tx}\n— ${bookRu(b)} ${c}:${v}${p?' ('+shortName(p)+')':''}`);t.textContent='Скопировано'}
     return}
@@ -697,13 +698,13 @@ function bind(){
     const m=e.target.closest('[data-m]');if(m){const a=m.dataset.m;if(a==='texts')textsSheet();if(a==='view')readSheet();if(a==='data')dataSheet();if(a==='acc')accSheet();if(a==='hist'){closeModal();showSec('hist')}if(a==='theme')themeSheet();if(a==='settings'||a==='more'){closeModal();showSec('set')}if(a==='plans'){closeModal();showSec('plans')}return}
     if(/^acc(In|Up|Out|Sync|Forgot|Send|Reset|Redeem|NewCode)$/.test(e.target.id)){accAct(e.target.id);return}
     const rv=e.target.closest('[data-revoke]');if(rv){Sync.admin('revoke',{code:rv.dataset.revoke}).then(loadCodes);return}
-    if(e.target.id==='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({hl:S.hl,notes:S.notes,wnotes:S.wnotes},null,1)],{type:'application/json'}));a.download='adfontes-notes.json';a.click()}
+    if(e.target.id==='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({hl:S.hl,notes:S.notes,wnotes:S.wnotes,nb:S.nb||{}},null,1)],{type:'application/json'}));a.download='adfontes-notes.json';a.click()}
   };
   $('#modal').onchange=e=>{
     const t=e.target.dataset&&e.target.dataset.t;
     if(t){const on=e.target.checked;if(on&&!S.sel.includes(t))S.sel.push(t);if(!on)S.sel=S.sel.filter(x=>x!==t);if(!S.sel.length){S.sel=[t];e.target.checked=true}touchSettings();render()}
     if(e.target.id==='accUpload'){const f=e.target.files[0];if(f)uploadPrivate(f);return}
-    if(e.target.id==='imp'){const f=e.target.files[0];if(!f)return;f.text().then(x=>{const j=JSON.parse(x);Object.assign(S.hl,j.hl||{});Object.assign(S.notes,j.notes||{});Object.assign(S.wnotes,j.wnotes||{});const now=Date.now();Object.keys(j.hl||{}).forEach(k=>S.ts['h:'+k]=now);Object.keys(j.notes||{}).forEach(k=>S.ts['n:'+k]=now);Object.keys(j.wnotes||{}).forEach(k=>S.ts['w:'+k]=now);save();render();dataSheet()})}
+    if(e.target.id==='imp'){const f=e.target.files[0];if(!f)return;f.text().then(x=>{const j=JSON.parse(x);Object.assign(S.hl,j.hl||{});Object.assign(S.notes,j.notes||{});Object.assign(S.wnotes,j.wnotes||{});S.nb=Object.assign(S.nb||{},j.nb||{});const now=Date.now();Object.keys(j.nb||{}).forEach(k=>S.ts['b:'+k]=now);Object.keys(j.hl||{}).forEach(k=>S.ts['h:'+k]=now);Object.keys(j.notes||{}).forEach(k=>S.ts['n:'+k]=now);Object.keys(j.wnotes||{}).forEach(k=>S.ts['w:'+k]=now);save();render();dataSheet()})}
   };
   addEventListener('keydown',e=>{
     const typing=/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'');

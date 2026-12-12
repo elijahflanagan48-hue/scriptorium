@@ -178,6 +178,7 @@ const Lib=(()=>{
     if(t.closest('[data-lclr]')){QS='';RUN++;const r=$('#lres');if(r)r.innerHTML='';const q=$('#lq');if(q)q.value='';return}
     const lg=t.closest('[data-lgo]');if(lg){const[pid,c,k]=lg.dataset.lgo.split('|');HIT={k,c};ST().p=pid;ST().c=c;save();LIM=Math.max(LIM,400);view();return}
     if(t.closest('[data-lmore]')){LIM+=150;view();return}
+    const ln=t.closest('.lv .ln');if(ln&&typeof NB!=='undefined'){const s=ST(),k=ln.closest('.lv').id.replace(/^lv-/,'');man(s.w).then(w=>NB.pick({k:'l',w:s.w,p:s.p,c:s.c,v:k,l:`${w?w.title_ru:s.w} · ${((w&&w.parts.find(p=>p.id===s.p))||{}).title_ru||s.p} · ${disp(w,s.c,k)}`}));return}
     if(t.closest('[data-lacct]')){moreSheet();return}
     const w=t.closest('.lrd .w[data-s]');if(w){inspect([w.dataset.f,w.dataset.s,''],w.dataset.s[0]==='H',null,null)}
   });

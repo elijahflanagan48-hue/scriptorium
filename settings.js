@@ -119,7 +119,7 @@ const Settings=(()=>{
       if(k==='acc')accSheet();
       if(k==='voice'){try{speechSynthesis.cancel();const p=primary(),en=TRS[p]&&TRS[p].lang==='en';const u=new SpeechSynthesisUtterance(en?'In the beginning God created the heaven and the earth.':'В начале сотворил Бог небо и землю.');u.lang=en?'en-US':'ru-RU';u.rate=S.lrate||1;speechSynthesis.speak(u)}catch(err){}}
       if(k==='fixexp'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(S.fix||{},null,1)],{type:'application/json'}));l.download='adfontes-fixes.json';l.click()}
-      if(k==='export'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify({hl:S.hl,notes:S.notes,wnotes:S.wnotes,fix:S.fix||{}},null,1)],{type:'application/json'}));l.download='adfontes-notes.json';l.click()}
+      if(k==='export'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify({hl:S.hl,notes:S.notes,wnotes:S.wnotes,fix:S.fix||{},nb:S.nb||{}},null,1)],{type:'application/json'}));l.download='adfontes-notes.json';l.click()}
       if(k==='off-toggle'){offOpen=!offOpen;render();return}
       if(k.startsWith('off-get:')){Offline.start(k.slice(8));render();return}
       if(k.startsWith('off-del:')){Offline.drop(k.slice(8)).then(render);return}
@@ -131,7 +131,7 @@ const Settings=(()=>{
     if(S.sec!=='set')return;
     if(e.target.matches('[data-kidsed]')){Kids.setEd(e.target.value);re();return}
     if(e.target.matches('[data-prim]')){const id=e.target.value;S.sel=S.sel.filter(x=>x!==id);const i=S.sel.findIndex(x=>x!=='ORIG');S.sel.splice(i<0?S.sel.length:i,0,id);re();return}
-    if(e.target.matches('[data-simport]')){const f=e.target.files[0];if(!f)return;f.text().then(x=>{const j=JSON.parse(x),now=Date.now();Object.assign(S.hl,j.hl||{});Object.assign(S.notes,j.notes||{});S.wnotes=Object.assign(S.wnotes||{},j.wnotes||{});
+    if(e.target.matches('[data-simport]')){const f=e.target.files[0];if(!f)return;f.text().then(x=>{const j=JSON.parse(x),now=Date.now();Object.assign(S.hl,j.hl||{});Object.assign(S.notes,j.notes||{});S.wnotes=Object.assign(S.wnotes||{},j.wnotes||{});S.nb=Object.assign(S.nb||{},j.nb||{});Object.keys(j.nb||{}).forEach(k=>S.ts['b:'+k]=now);
       Object.keys(j.hl||{}).forEach(k=>S.ts['h:'+k]=now);Object.keys(j.notes||{}).forEach(k=>S.ts['n:'+k]=now);Object.keys(j.wnotes||{}).forEach(k=>S.ts['w:'+k]=now);save();render()}).catch(()=>alert('Не удалось прочитать файл'))}
   });
   /* подсветка текущей группы в навигации */

@@ -101,7 +101,8 @@ const LSearch=(()=>{
     const rgx=text=>m.test(norm(text),'');
     const verse=Object.entries(S.notes||{}).filter(([r,t])=>BI[r.split('.')[0]]!==undefined&&rgx(t)).map(([r,t])=>({ref:r,t,m}));
     const word=Object.entries(S.wnotes||{}).filter(([,t])=>rgx(t)).map(([k,t])=>({k,t,m}));
-    return{verse,word};
+    const nb=Object.entries(S.nb||{}).filter(([,n])=>rgx(n.b||'')).map(([id,n])=>({id,t:n.b,m}));
+    return{verse,word,nb};
   }
   /* ---------- словарь (лексикон Стронга) ---------- */
   async function searchDict(q,P,viaBible){

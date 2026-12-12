@@ -177,10 +177,11 @@ const Pages=(()=>{
       draw();Q.R.B=draw;
     };
     const notesGroup=()=>{
-      const r=LSearch.searchNotes(Q.q,P0),n=r.verse.length+r.word.length;C.n=n;X.notes=r;sum();const g=$('#gN');if(!g)return;
+      const r=LSearch.searchNotes(Q.q,P0),n=r.verse.length+r.word.length+r.nb.length;C.n=n;X.notes=r;sum();const g=$('#gN');if(!g)return;
       if(!n){g.innerHTML=Q.scope==='notes'?`<div class="sempty"><p>В ваших заметках ничего не нашлось.</p></div>`:'';return}
       g.innerHTML=`<div class="rhead"><h2>Заметки · ${n}</h2></div><div class="rlist">`+
         r.verse.map(({ref:rf,t,m})=>{const[b,c,v]=rf.split('.');return `<button class="res" data-goref="${rf}"><span class="ref">${gdot(b)}${esc(bookAb(b))} ${c}:${v}</span><span class="txt note">${LSearch.hl(t,m,esc)}</span></button>`}).join('')+
+        r.nb.map(({id,t,m})=>`<button class="res" data-nbgoto="${id}"><span class="ref">📝 Блокнот</span><span class="txt note"><b>${esc(NB.title(S.nb[id]))}</b><br>${LSearch.hl(t.slice(0,300),m,esc)}</span></button>`).join('')+
         r.word.map(({k,t,m})=>`<button class="res" data-wart="${k}"><span class="ref">${esc(k)}</span><span class="txt"><span class="${k[0]==='H'?'he':'gr'} wlem" data-lem="${k}">${esc(k)}</span><span class="note">${LSearch.hl(t,m,esc)}</span></span></button>`).join('')+`</div>`;
       $$('[data-lem]',g).forEach(async el=>{const e=await lexOf(el.dataset.lem);if(e)el.textContent=e.lemma+' — '+e.gloss});
     };
@@ -278,13 +279,16 @@ const Pages=(()=>{
   const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return m===1&&h!==11?a:(m>=2&&m<=4&&(h<12||h>14)?b:c)};
 
   /* ---------- заметки ---------- */
-  const NF={f:'all'};
+  const NF={f:'all',tab:'nb'};
   function notes(){
+    if(NB.want){NB.want=false;NF.tab='nb'}
+    const tabs=`<div class="seg nbtabs"><button data-nft="nb" class="${NF.tab==='nb'?'on':''}">Блокнот</button><button data-nft="v" class="${NF.tab==='v'?'on':''}">К стихам и словам</button></div>`;
+    if(NF.tab==='nb'){P().innerHTML=`<div class="pg nbpg"><div class="pghead"><h1>Заметки</h1>${tabs}<span class="spacer"></span><button class="mini" data-m2="data">Файл</button></div><div id="nbbox"></div></div>`;NB.render();return}
     const refs=[...new Set([...Object.keys(S.notes),...Object.keys(S.hl)])].filter(r=>BI[r.split('.')[0]]!==undefined);
     const key=r=>{const[b,c,v]=r.split('.');return BI[b]*1e6+(+c)*1000+(+v)};refs.sort((a,b)=>key(a)-key(b));
     const sel=refs.filter(r=>NF.f==='all'||(NF.f==='n'?S.notes[r]:S.hl[r]===NF.f));
     const wk=Object.keys(S.wnotes||{});
-    P().innerHTML=`<div class="pg"><div class="pghead"><h1>Заметки</h1><span class="spacer"></span><button class="mini" data-m2="data">Сохранить в файл / загрузить</button></div>`+
+    P().innerHTML=`<div class="pg"><div class="pghead"><h1>Заметки</h1>${tabs}<span class="spacer"></span><button class="mini" data-m2="data">Сохранить в файл / загрузить</button></div>`+
       `<div class="nfilt">`+[['all','Все'],['n','С заметками'],['1',''],['2',''],['3',''],['4','']].map(([f,n])=>`<button data-nf="${f}" class="${NF.f===f?'on':''} ${n?'':'sw'}" ${n?'':`style="--sw:var(--hl${f})" aria-label="Цвет ${f}"`}>${n}</button>`).join('')+`</div>`+
       (sel.length?`<div class="rlist" id="nlist">`+sel.map(r=>{const[b,c,v]=r.split('.');return `<button class="res" data-goref="${r}"><span class="ref">${gdot(b)}${esc(bookAb(b))} ${c}:${v}${S.hl[r]?`<span class="swd" style="background:var(--hl${S.hl[r]})"></span>`:''}</span><span class="txt"><span class="vtx" data-vt="${r}">…</span>${S.notes[r]?`<span class="note">${esc(S.notes[r])}</span>`:''}</span></button>`}).join('')+`</div>`:
         `<div class="sempty"><p>${refs.length?'Нет записей с этим фильтром.':'Пока нет заметок и выделений.'}</p><p class="hint">Нажмите на номер стиха в тексте, чтобы выделить его цветом или написать заметку.</p></div>`)+
@@ -337,8 +341,10 @@ const Pages=(()=>{
     const sv=t.closest('[data-save]');if(sv){const i=S.saved.findIndex(x=>x.q===Q.q);if(i>=0)S.saved.splice(i,1);else S.saved.unshift({q:Q.q,ts:Date.now()});save();sv.textContent=S.saved.some(x=>x.q===Q.q)?'★ В подборках':'☆ Сохранить как подборку';return}
     const wa=t.closest('[data-wart]');if(wa){const k=wa.dataset.wart;lexOf(k).then(e=>inspect([e?e.lemma:k,k,''],k[0]==='H',null,null));return}
     const nf=t.closest('[data-nf]');if(nf){NF.f=nf.dataset.nf;notes();return}
+    const nft=t.closest('[data-nft]');if(nft){NF.tab=nft.dataset.nft;notes();return}
     const cl=t.closest('[data-clr]');if(cl){if(cl.dataset.clr==='r')S.recent=[];else S.qhist=[];save();hist();return}
     if(t.closest('[data-m2]')){dataSheet();return}
+    const ng=t.closest('[data-nbgoto]');if(ng){NF.tab='nb';NB.openNote(ng.dataset.nbgoto);return}
   });
   page.addEventListener('change',e=>{
     const n=e.target.name;
