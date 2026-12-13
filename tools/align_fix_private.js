@@ -166,7 +166,25 @@ async function vers(ids,opt={}){const V=root.Versification;if(!V)throw new Error
       log(id,b,'записано')}}
   try{if(root.Sync)await Sync.pdrop(['tr/','align/','nt/','ins/'])}catch(e){}
   return rep}
+/* точечная правка текста закрытого перевода: P = {Книга:{tr:{"гл:ст":текст|''}, nt:{"гл:ст":[…]}, hs:{"гл:ст":[заголовки]}, ch:[[гл,до_стиха]]}}.
+   Прежние данные сохраняются в bak/v1/…; связи новых стихов строятся словарём (lexAlign), затем run() применяет правила. */
+async function patch(id,P,opt={}){const V=root.Versification;const log=(...a)=>{console.log('[patch]',...a);opt.onlog&&opt.onlog(a.join(' '))};
+  const t2s=(await pget('t2s/'+id+'/all'))||{};
+  for(const b in P){const p=P[b];const [tr,al0,bak,nt,ins]=await Promise.all([pget('tr/'+id+'/'+b),pget('align/'+id+'/'+b),pget('bak/align/'+id+'/'+b),pget('nt/'+id+'/'+b),pget('ins/'+id+'/'+b)]);
+    if(!tr){log(b,'нет текста');continue}const base=bak||al0||{},o=await orig(b);
+    const keep=async(k,v)=>{if(v!=null&&!(await pget('bak/v1/'+k)))await pput('bak/v1/'+k,JSON.stringify(v))};
+    await keep('tr/'+id+'/'+b,tr);await keep('align/'+id+'/'+b,base);await keep('nt/'+id+'/'+b,nt);await keep('ins/'+id+'/'+b,ins);
+    let n=0;for(const k in p.tr||{}){const[c,v]=k.split(':'),x=p.tr[k];
+      if(x){(tr[c]=tr[c]||{})[v]=x;const ws=(o[c]||{})[v]||[];(base[c]=base[c]||{})[v]=V.lexAlign(x,ws,t2s);n++}
+      else{if(tr[c])delete tr[c][v];if(base[c])delete base[c][v]}}
+    const N=nt||{};for(const k in p.nt||{}){if((p.nt[k]||[]).length)N[k]=p.nt[k];else delete N[k]}
+    const I=ins||{};if(p.ch||p.hs){I.s=I.s||{};for(const[c,m]of p.ch||[])for(const k of Object.keys(I.s)){const[cc,vv]=k.split(':').map(Number);if(cc===+c&&vv<=m)delete I.s[k]}
+      for(const k in p.hs||{})I.s[k]=p.hs[k]}
+    await pput('tr/'+id+'/'+b,tr);await pput('bak/align/'+id+'/'+b,base);await pput('align/'+id+'/'+b,base);
+    if(nt||Object.keys(p.nt||{}).length)await pput('nt/'+id+'/'+b,N);if(ins||p.hs)await pput('ins/'+id+'/'+b,I);
+    log(id,b,'стихов',n)}
+  try{if(root.Sync)await Sync.pdrop(['tr/','align/','nt/','ins/'])}catch(e){}}
 async function restore(id){const t=root.TRS[id];for(const b of t.books){const v=await pget('bak/align/'+id+'/'+b);if(v)await pput('align/'+id+'/'+b,v)}try{await Sync.pdrop(['align/'+id+'/'])}catch(e){}return'ok'}
-root.AlignFixPrivate={fix,run,restore,vers,pget,pput};
+root.AlignFixPrivate={fix,run,restore,vers,patch,pget,pput};
 if(typeof module!=='undefined')module.exports={fix};
 })(typeof window!=='undefined'?window:globalThis);
