@@ -84,7 +84,7 @@ const Pages=(()=>{
       `<div class="scope" role="tablist" aria-label="Где искать">`+SC.map(([v,n])=>`<button data-scope="${v}" class="${Q.scope===v?'on':''}">${n}</button>`).join('')+`</div>`+
       `<div class="sgrid"><details class="sfilt" ${isM()?'':'open'}><summary>Фильтры · ${esc(sumLabel())}</summary>${filt()}</details>`+
       `<section class="sres" id="sres"></section></div></div>`;
-    const f=$('#qForm');f.onsubmit=e=>{e.preventDefault();const v=$('#qInp').value.trim();const r=/\d/.test(v)&&!/^[GHgh]\d/.test(v)&&parseRef(v);if(r){go(r.book,r.ch,r.v);return}search(v)};
+    const f=$('#qForm');f.onsubmit=e=>{e.preventDefault();const v=$('#qInp').value.trim();const r=/\d/.test(v)&&!/^[GHgh]\d/.test(v)&&parseRef(v);if(r){markJump();go(r.book,r.ch,r.v);return}search(v)};
     results();
   }
   const bar=(h,id)=>`<div class="sg" id="${id}">${h}</div>`;
@@ -352,5 +352,5 @@ const Pages=(()=>{
     if(n==='ptid'){const v=[...$$('[name=ptid]:checked')].map(x=>x.value);if(!v.length){e.target.checked=true;return}Q.tids=v;Q.toggled=new Set();persist();const s=$('.sfilt summary');if(s)s.textContent='Фильтры · '+sumLabel();Q.rerunB&&Q.rerunB()}
     if(n==='pwork'){Q.works=[...$$('[name=pwork]:checked')].map(x=>x.value);if(!Q.works.length){Q.works=[e.target.value];e.target.checked=true}persist();const s=$('.sfilt summary');if(s)s.textContent='Фильтры · '+sumLabel();results()}
   });
-  return{render,search};
+  return{render,search,get q(){return Q.q}};
 })();

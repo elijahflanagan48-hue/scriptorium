@@ -12,7 +12,8 @@ const Kids=(()=>{
     {id:'vozd',name:'Прот. Пётр Воздвиженский',desc:'Классический рассказчик для самых маленьких, близко к тексту.',access:'account',ready:true}];
   const ready=()=>EDS.filter(e=>e.ready);
   const ST=()=>S.kids||(S.kids={t:'ot',id:''});
-  const ed=()=>{const r=ready(),s=ST();return r.find(e=>e.id===s.ed)||r[0]||EDS[0]};
+  const ed=()=>{const r=ready(),s=ST();/* пока редакцию не выбрали сами: после входа — современная стокгольмская, без входа — Базаров */
+    return r.find(e=>e.id===s.ed)||(hasAcc()&&r.find(e=>e.id==='ipb'))||r[0]||EDS[0]};
   const base=()=>`data/kids/${ed().id}/`,ibase=()=>`data/kids/img/${ed().id}/`;
   const hasAcc=()=>!!(Sync.user&&Sync.user.access);
   const IXC={},TX={};

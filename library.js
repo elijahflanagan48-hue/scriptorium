@@ -67,6 +67,8 @@ const Lib=(()=>{
   const VOC={josephus:{p:'Книга',c:'Глава',vs:'разделы',c0:'Содержание книги'},philo:{p:'Трактат',c:'Глава',vs:'параграфы'},lxx:{p:'Книга',c:'Глава',vs:'стихи',c0:'Пролог'},
     apocrypha:{p:'Книга',c:'Глава',vs:'стихи',c0:'Пролог'},qumran:{p:'Свиток',c:'Фрагмент',vs:'строки'},
     eusebius:{p:'Книга',c:'Глава',vs:'параграфы'},apfathers:{p:'Сочинение',c:'Глава',vs:'абзацы'}};
+  /* «тексты, поиск»: раскрыто ли — помним, пока приложение открыто */
+  let OPT=false;document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('.lopt'))OPT=e.target.open},true);
   const voc=w=>VOC[w.id]||{p:'Часть',c:'Глава',vs:'стихи'};
   const disp=(w,c,k)=>k==='0'?'загл.':w.id==='josephus'?`${c}.${k}`:w.id==='philo'?`§${k}`:`${c}:${k}`;
 
@@ -103,14 +105,16 @@ const Lib=(()=>{
     const nums=rows.map(r=>r.k).filter(k=>k!=='0'),pos=`${esc(part.title_ru||'')}${multi?` · ${c==='0'?esc(V.c0||'заглавие'):esc(V.c.toLowerCase())+' '+esc(c)+' из '+nch}`:''}${nums.length?` · ${esc(V.vs)} ${esc(nums[0])}–${esc(nums[nums.length-1])}`:''}`;
     const chips=w.texts.map(t=>{const on=ts.includes(t),lock=t.access==='account'&&!hasAcc();return `<button data-ltid="${esc(t.tid)}" class="${on?'on':''}" title="${esc(t.name)}">${lock?'🔒 ':''}${esc(lbl(t))}</button>`}).join('');
     let h=`<div class="pg lrd-pg"><div class="lhd"><button class="mini" data-lb="back">‹ Полки</button><h1>${esc(w.title_ru)}</h1><span class="spacer"></span><button class="mini rdrb" data-rdr title="Читать подряд, как книгу"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.6C10 5.1 7.2 4.6 4 4.9v13.8c3.2-.3 6 .2 8 1.7 2-1.5 4.8-2 8-1.7V4.9c-3.2-.3-6 .2-8 1.7zM12 6.6v13.7"/></svg>Читалка</button></div>`+
-      `<div class="lbar"><label class="lsel"><span>${esc(V.p)}</span><select id="lpart" aria-label="${esc(V.p)}">${sel}</select></label>${chsel}<button class="mini" data-lstep="-1" title="Предыдущая ${esc(V.c.toLowerCase())}">‹ Назад</button><button class="mini" data-lstep="1" title="Следующая ${esc(V.c.toLowerCase())}">Дальше ›</button></div>`+
+      `<div class="lbar"><label class="lsel"><span>${esc(V.p)}</span><select id="lpart" aria-label="${esc(V.p)}">${sel}</select></label>${chsel}<span class="lst"><button class="mini" data-lstep="-1" title="Предыдущая ${esc(V.c.toLowerCase())}" aria-label="Предыдущая ${esc(V.c.toLowerCase())}">‹</button><button class="mini" data-lstep="1" title="Следующая ${esc(V.c.toLowerCase())}" aria-label="Следующая ${esc(V.c.toLowerCase())}">›</button></span></div>`+
+      `<details class="lopt"${OPT||QS?' open':''}><summary><span>${ts.map(t=>esc(lbl(t))).join(' + ')}</span><small>тексты, поиск</small></summary>`+
       `<div class="lpos">${pos}</div>`+
-      `<div class="lchips">${chips}</div>`+`<form class="lsf" id="lsf"><input id="lq" value="${esc(QS)}" placeholder="Поиск по этому сочинению (первый выбранный текст)" autocomplete="off" enterkeyhint="search"><button class="mini">Найти</button></form><div id="lres"></div>`;
-    if(locked)h+=`<div class="lnote warm">Этот текст открывается после входа в личный кабинет с доступом. <button class="mini" data-lacct>Войти</button></div>`;
+      `<div class="lchips">${chips}</div>`+`<form class="lsf" id="lsf"><input id="lq" value="${esc(QS)}" placeholder="Поиск по этому сочинению (первый выбранный текст)" autocomplete="off" enterkeyhint="search"><button class="mini">Найти</button></form><div id="lres"></div>`;let lk='';
+    if(locked)lk=`<div class="lnote warm">Этот текст открывается после входа в личный кабинет с доступом. <button class="mini" data-lacct>Войти</button></div>`;
     if(w.id==='lxx')h+=`<div class="lnote">Нумерация Септуагинты. Справа от каждого стиха — соответствие в еврейском тексте (по таблице TVTMS, Tyndale House); нажмите, чтобы открыть Библию на этом месте. Нажмите на слово — карточка слова.</div>`;
     if(w.id==='apocrypha'&&ts.length>1)h+=`<div class="lnote">У переводов разная нумерация стихов. Где число стихов в главе не совпадает, соответствие приблизительное — такие строки помечены «≈».</div>`;
     if(w.id==='josephus')h+=`<div class="lnote">Нумерация Уистона: книга, глава, раздел (Древн. 18.3.3). Греческий и английский тексты сверены по ней.</div>`;
     if(w.id==='philo')h+=`<div class="lnote">Нумерация параграфов по изданию Кона–Вендланда (Opif. 24, Mos. 2.45), общая для греческого и английского текстов.</div>`;
+    h+='</details>'+lk;
     if(!rows.length&&!locked)h+=`<p class="hint">В выбранных текстах этой части нет. Включите другой текст выше.</p>`;
     h+=`<article class="lrd">`+rows.slice(0,LIM).map(r=>{
       const hb=w.id==='lxx'?heb(s.p,c,r.k):null;
@@ -120,6 +124,8 @@ const Lib=(()=>{
       const x=hb==='-'?`<span class="bx no">нет в еврейском тексте</span>`:hb?`<button class="bx" data-bible="${hb.b}.${hb.c}.${hb.v}">≈ ${esc(bookAb(hb.b))} ${hb.c}:${hb.v}</button>`:'';
       return `<div class="lv${r.ap?' ap':''}${HIT&&HIT.k===r.k&&HIT.c===c?' hit':''}" id="lv-${esc(r.k)}"><span class="ln">${r.ap?'≈':''}${esc(disp(w,c,r.k))}</span><div class="ll">${lines}${x}</div></div>`}).join('')+`</article>`;
     if(rows.length>LIM)h+=`<button class="more wide" data-lmore>Показать ещё (${rows.length-LIM})</button>`;
+    {const i=chs.indexOf(c),pi=w.parts.findIndex(p=>p.id===s.p),pv=i>0?chLbl(chs[i-1]):pi>0?w.parts[pi-1].title_ru:'',nx=i>=0&&i<chs.length-1?chLbl(chs[i+1]):w.parts[pi+1]?w.parts[pi+1].title_ru:'',sh=x=>esc(x.length>34?x.slice(0,33)+'…':x);
+      if(rows.length&&(pv||nx))h+=`<nav class="chnav lnav" aria-label="${esc(V.c)}">${pv?`<button data-lstep="-1">‹ ${sh(pv)}</button>`:'<span></span>'}${nx?`<button data-lstep="1">${sh(nx)} ›</button>`:''}</nav>`}
     h+=`<div class="lsrc">${ts.map(t=>`<div><b>${esc(lbl(t))}</b>: ${esc(t.name)}. ${esc(t.license)}.</div>`).join('')}</div></div>`;
     box.innerHTML=h;if(S.sec==='lib')document.body.classList.remove('bkmode');
     {const pt=(part.title_ru||w.title_ru);topLib(`${pt.length>26?pt.slice(0,25)+'…':pt}${multi&&c!=='0'?' · '+c:''}`)}

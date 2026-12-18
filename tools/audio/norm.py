@@ -1,5 +1,5 @@
 """Shared normalisation for word-audio. The app (speech.js) must apply the SAME rules
-to a tapped word to find its file: id = sha1(norm(text)).hexdigest()[:12]; file = <lang>/<id>.opus"""
+to a tapped word to find its file: id = sha1(norm(text)).hexdigest()[:12]; file = <lang>/<id>.m4a"""
 import re, unicodedata, hashlib
 HEB_STRIP = re.compile('[֑-ֽ֯־ֿ׀׃-ׅ׳״]')
 GRC_STRIP = re.compile(r'[·;·.,;:!?()\[\]{}"\'«»<>*†‡—–\-‹›·]')

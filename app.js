@@ -57,17 +57,52 @@ const DCL=new Promise(r=>document.addEventListener('DOMContentLoaded',()=>r(),{o
   Sync.init(S,{status:accStatus,applied:()=>{FIXI=null;NOTEV++;S.sel=S.sel.filter(x=>x==='ORIG'||TRS[x]);if(!S.sel.length)S.sel=['ORIG','RST'];S.last={book:cur.book,ch:cur.ch};save();applyRd();render();if(S.sec==='set')Settings.render();if(typeof NB!=='undefined')NB.applied()}});
   if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>{try{r.active&&r.active.postMessage('refresh-data')}catch(e){}},8000)).catch(()=>{});
 })();
-addEventListener('hashchange',()=>{const h=parseHash();if(h&&BOOKS.length&&(h.book!==cur.book||h.ch!==cur.ch||h.v))go(h.book,h.ch,h.v)});
+addEventListener('hashchange',()=>{if(Date.now()<HIGN)return;const h=parseHash();if(h&&BOOKS.length&&(h.book!==cur.book||h.ch!==cur.ch||h.v))go(h.book,h.ch,h.v)});
 function parseHash(){const m=(location.hash||'').match(/^#([0-9A-Za-z]+)\.(\d+)(?:\.(\d+))?$/);return m&&BI[m[1]]!==undefined?{book:m[1],ch:+m[2],v:m[3]?+m[3]:0}:null}
 const bookRu=id=>BOOKS[BI[id]].ru, bookAb=id=>BOOKS[BI[id]].ab;
 function primary(){return S.sel.find(x=>x!=='ORIG')||null}
 
+/* ---------- «Назад» после перехода по ссылке ----------
+   Перед переходом из поиска, заметок, карточки слова, сносок LXX и т. п. запоминаем место. Вернуться можно кнопкой внизу
+   или обычным «назад» браузера (на iPhone и iPad — смахиванием от левого края). */
+const JUMPS='[data-goref],[data-lopen],[data-bible],[data-nbgo],[data-nbref],[data-lxx],[data-libgo],[data-kgo],.occ,[data-plk],[data-plgo],.cont [data-go],[data-bpgo]';
+let PJ=null,BK=[],BKAGE=0,HIGN=0;
+try{history.scrollRestoration='manual'}catch(e){} // место восстанавливаем сами, точно по стиху
+function placeNow(){
+  const s=S.sec,p={sec:s,y:scrollY,t:performance.now(),book:cur.book,ch:cur.ch};
+  if(s==='read'){for(const e of $$('#reader [data-v]')){const q=e.getBoundingClientRect();if(q.bottom>110){p.v=+e.dataset.v;p.o=Math.round(q.top);break}}if(scrollY<40)p.v=0;
+    p.l=`${bookRu(cur.book)} ${cur.ch}${p.v>1?':'+p.v:''}`}
+  else p.l=s==='search'?(Pages.q?`Поиск «${Pages.q}»`:'Поиск'):s==='lib'?(LIBLAB||'Полки'):({notes:'Заметки',hist:'История',plans:'Планы',set:'Настройки'})[s]||'';
+  return p}
+const markJump=()=>{PJ=placeNow()};
+document.addEventListener('click',e=>{PJ=null;if(IDX&&e.target.closest&&e.target.closest(JUMPS))markJump()},true);
+/* вызывается в начале любого перехода: если он начался со ссылки — кладём прежнее место в стопку */
+function commitJump(){
+  const p=PJ;PJ=null;if(!p||performance.now()-p.t>6000)return false;
+  p.j=((history.state&&history.state.j)|0)+1;BK=BK.filter(x=>x.j<p.j).slice(-19);BK.push(p);BKAGE=0;
+  try{history.pushState({j:p.j},'')}catch(e){}
+  backUi();return true}
+function backUi(){let b=$('#backp');const p=BK[BK.length-1],on=!!p&&BKAGE<3;
+  document.documentElement.classList.toggle('has-back',on);if(!on){if(b)b.hidden=true;return}
+  if(!b){b=document.createElement('div');b.id='backp';b.innerHTML='<button data-backgo><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4.5 12H15a5 5 0 0 1 0 10h-2" transform="translate(0 -3)"/></svg><span></span></button><button data-backx aria-label="Скрыть">✕</button>';document.body.appendChild(b)}
+  b.querySelector('span').textContent=p.l;b.querySelector('[data-backgo]').setAttribute('aria-label','Вернуться: '+p.l);b.hidden=false}
+function restorePlace(p){
+  closeModal();closeInsp();
+  if(p.sec==='read'){if(p.v){window.__restoreO=p.o;go(p.book,p.ch,p.v)}else{go(p.book,p.ch);scrollTo(0,0)}}
+  else{if(p.sec!==S.sec)showSec(p.sec,true);scrollTo(0,p.y)}
+  backUi()}
+addEventListener('popstate',e=>{const d=(e.state&&e.state.j)|0,up=BK.filter(x=>x.j>d);if(!up.length)return;
+  BK=BK.filter(x=>x.j<=d);BKAGE=0;HIGN=Date.now()+400;PJ=null;restorePlace(up[0])});
+document.addEventListener('click',e=>{if(e.target.closest('[data-backx]')){BKAGE=99;backUi();return}
+  if(e.target.closest('[data-backgo]')){const p=BK[BK.length-1];if(!p)return;
+    if(history.state&&history.state.j===p.j)history.back();else{BK.pop();restorePlace(p)}}});
 /* ---------- navigation ---------- */
 function go(book,ch,v){
+  if(!commitJump()&&BK.length&&(book!==cur.book||ch!==cur.ch)){BKAGE++;backUi()}
   cur={book,ch};S.last=cur;S.tabs[S.tab]={book,ch};if(!v)S.lastV=null;
   const rk=book+'.'+ch;S.recent=[rk,...(S.recent||[]).filter(x=>x!==rk)].slice(0,40);S.sts=Date.now();save();
   if(S.sec!=='read')showSec('read');
-  try{history.replaceState(null,'','#'+book+'.'+ch+(v?'.'+v:''))}catch(e){}
+  try{history.replaceState(history.state,'','#'+book+'.'+ch+(v?'.'+v:''))}catch(e){}
   document.body.classList.remove('drawer');
   render(v);
 }
@@ -410,7 +445,7 @@ async function inspect(wd,isH,pinSel,ctx){
 function renderInsp(){
   const I=INSP;if(!I)return;const {wd,isH,k,dm,lx}=I;
   const tabs=[['a','Статья'],['o','Где ещё'],['t','Как переводят'],['f','Формы']];
-  $('#inspBody').innerHTML=`<div class="grab" aria-hidden="true"></div><div class="ihero ${isH?'he':''}"><div class="k">${esc(k||'без номера Стронга')} · ${esc(dm.pos||'')}</div><div class="lm ${isH?'he':'gr'}" id="iLemma">${esc(lx?lx.lemma:wd[0])}</div><div class="sub" id="iSub">${lx?esc(lx.tr)+' · «'+esc(lx.gloss)+'»':(k?'<span class="sk" style="width:60%"></span>':'')}</div><div class="ruh" id="iRu">${esc(ruLexNow(k))}</div>
+  $('#inspBody').innerHTML=`<div class="grab" aria-hidden="true"></div><div class="ihero ${isH?'he':''}"><div class="k">${esc(k||'без номера Стронга')} · ${esc(dm.pos||'')}</div><div class="lm ${isH?'he':'gr'}" id="iLemma">${esc(lx?lx.lemma:wd[0])}</div><div class="ruh" id="iRu">${esc(ruLexNow(k))}</div><div class="sub" id="iSub">${lx?esc(lx.tr)+' · «'+esc(lx.gloss)+'»':(k?'<span class="sk" style="width:60%"></span>':'')}</div>
     <div class="say"><button data-say="n" data-w="lemma">🔊 Звучание</button><button data-say="t" data-w="lemma">🔊 Как читается</button></div><div class="trl">читается: <b>${esc(Speech.tr(lx?lx.lemma:wd[0],isH))}</b> · условное чтение</div><div class="saynote" id="saynote"></div></div>`+
     `<div class="itabs">`+tabs.map(([i,n])=>`<button data-it="${i}" class="${I.tab===i?'on':''}">${n}</button>`).join('')+`</div><div class="ipane" id="ipane"></div>`;
   ({a:tabArticle,o:tabOcc,t:tabTr,f:tabForms})[I.tab]();
@@ -441,6 +476,7 @@ function segInfo(wd,tok){
   return{parts,hi,cap,core}}
 function segHTML(wd,tok){const g=segInfo(wd,tok);if(!g)return esc(wd[0]);
   return g.parts.map((p,i)=>`<span class="sg${i===g.hi&&g.cap?' sg-hi':''}${i!==g.core&&!(i===g.hi&&g.cap)?' sg-aff':''}">${esc(p)}</span>`).join('')}
+let ENLEX=false;document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('.enlex')&&ruLexNow(INSP&&INSP.k))ENLEX=e.target.open},true);
 function tabArticle(){
   const {wd,isH,k,dm,lx,ctx}=INSP;let h='';
   if(ctx&&ctx.missing)h+=`<div class="ibox warm">${missHTML(ctx.missing,true)}<div class="hint" style="margin-top:6px">Ниже — слово оригинала, рядом с которым оно стоит.</div></div>`;
@@ -452,9 +488,9 @@ function tabArticle(){
     const keys=Object.keys(by);if(keys.length)h+=`<div style="margin-top:6px">`+keys.map(t=>`<b>${esc(shortName(t))}</b>: «${esc(by[t].join(' '))}»`).join(' · ')+`</div>`}
   h+='</div>';
   if(!lx&&k)h+=`<div class="ih">Значения</div><div class="sk" style="width:45%;height:18px"></div><div class="sk"></div><div class="sk"></div><div class="sk" style="width:70%"></div>`;
-  {const r=ruLexNow(k);if(r)h+=`<div class="ih">Значение по-русски</div><div class="rulex">${esc(r)}</div><div class="hint rusrc">машинный перевод словаря Стронга · Lexicon Omnium Gentium, CC BY 4.0</div>`}
-  if(lx){h+=`<div class="ih">${ruLexNow(k)?'Значения (английский словарь)':'Значения'}</div><div style="font-weight:700;margin-bottom:6px">${esc(lx.gloss)}</div><div class="def clamp" id="def">${lx.def.replace(/^(__)+/gm,m=>"\u2003".repeat(m.length/2))}</div><button class="more" id="defMore">Показать полностью</button>`;
-    h+=`<div class="hint">Словарь: STEPBible ${isH?'TBESH':'TBESG'}, CC BY 4.0.</div>`}
+  /* английская статья свёрнута, если есть русское значение; открытой её держим до конца сеанса, если человек открыл сам */
+  if(lx){h+=`<details class="enlex"${!ruLexNow(k)||ENLEX?' open':''}><summary>Подробный словарь <small>на английском</small></summary><div style="font-weight:700;margin:8px 0 6px">${esc(lx.gloss)}</div><div class="def clamp" id="def">${lx.def.replace(/^(__)+/gm,m=>"\u2003".repeat(m.length/2))}</div><button class="more" id="defMore">Показать полностью</button>`;
+    h+=`<div class="hint">Словарь: STEPBible ${isH?'TBESH':'TBESG'}, CC BY 4.0.${ruLexNow(k)?' Русское значение — машинный перевод словаря Стронга, Lexicon Omnium Gentium, CC BY 4.0.':''}</div></details>`}
   if(lx&&!/^H900\d$/.test(k)&&lx.lemma.replace(/[\u0591-\u05C7\/]/g,'').length>1){const lem=lx.lemma.split(',')[0].trim();
     h+=`<div class="ih">В библиотеке и везде</div><div class="ibox libx"><div class="hint" style="margin:0 0 8px">${isH?'Кумран, еврейский Сирах':'Септуагинта, апокрифы, Иосиф Флавий, Филон'} — где встречается «<span class="${isH?'he':'gr'}">${esc(lem)}</span>»</div>`+
       `<button class="mini" data-libq="${esc(lem)}">Искать в библиотеке</button> <button class="mini" data-allq="${esc(k)}">Везде по номеру ${esc(k)}</button></div>`}
@@ -656,7 +692,7 @@ function drawPane(s){
 /* номер последнего перехода внутри «Полок»: если книга загрузилась, а человек уже открыл другое, старый ответ не показываем */
 let LT=0,LIBLAB='';
 /* открыть внутреннюю страницу «Полок» (книгу, рассказ, читалку) из любого раздела, не показывая по пути сами полки */
-function enterLib(){if(S.sec!=='lib'){showSec('lib','in');pane('lib').innerHTML='<div class="pg"><div class="hint">Загружаю…</div></div>';PSIG.lib=''}return ++LT}
+function enterLib(){if(S.sec!=='lib')commitJump();if(S.sec!=='lib'){showSec('lib','in');pane('lib').innerHTML='<div class="pg"><div class="hint">Загружаю…</div></div>';PSIG.lib=''}return ++LT}
 /* прокрутка раздела: если он сейчас не на экране, место запоминается до возвращения */
 function secScroll(s,y){if(S.sec===s)scrollTo(0,y);else SCR[s]={y}}
 /* fromNav: true — нажали раздел в меню (вернуться туда, где были); 'in' — панель заполнит вызвавший код; иначе — раздел с начала */
@@ -666,6 +702,8 @@ function showSec(s,fromNav){
   if(s==='read'&&was==='read'&&fromNav&&!isM()){S.side=!S.side;touchSettings();applyBody();return}
   if(s==='read'&&was==='read')return;
   const R=$('#reader');
+  /* сами вернулись туда, откуда пришли, — кнопка «Назад» больше не нужна */
+  if(fromNav===true&&s!=='read'&&BK.length&&BK[BK.length-1].sec===s){BKAGE=99;backUi()}
   if(was!==s){
     SCR[was]={y:scrollY,bc:was==='read'?R.dataset.bc:''};
     if(was==='notes'&&typeof NB!=='undefined')NB.leave();
@@ -737,7 +775,7 @@ function omniSugg(){
   b.innerHTML=SG.map((x,i)=>`<button data-sg="${i}" class="${i===0?'on':''}">${x.h}</button>`).join('');b.hidden=false;
 }
 function omniRun(x){
-  if(!x)return;hideSugg();$('#jumpInp').blur();
+  if(!x)return;hideSugg();$('#jumpInp').blur();if(x.t==='go')markJump();
   if(x.t==='go'){go(x.r.book,x.r.ch,x.r.v);if(!x.r.v)scrollTo(0,0);$('#jumpInp').value=''}
   else Pages.search(x.q);
 }
