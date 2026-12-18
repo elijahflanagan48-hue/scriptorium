@@ -51,7 +51,10 @@ const Speech=(()=>{
   }
   const tr=(txt,isH)=>isH?heb(txt):grc(txt);
   const stripGrc=t=>t.normalize('NFD').replace(/[̀-ͅ]/g,'').normalize('NFC');
-  const stripHeb=t=>t.replace(/[֑-ֽֿ֯׀׃-ׇ]/g,'');
+  /* иврит: убираем только знаки кантилляции, огласовки оставляем — с ними голос читает правильно */
+  const keepNiqqud=t=>t.replace(/[\u0591-\u05AF\u05BD\u05BF\u05C0\u05C3\u05C6/]/g,'').replace(/\u05BE/g,' ');
+  let VS=[];const loadV=()=>{try{VS=speechSynthesis.getVoices()||[]}catch(e){VS=[]}};
+  if('speechSynthesis' in window){loadV();try{speechSynthesis.addEventListener('voiceschanged',loadV)}catch(e){speechSynthesis.onvoiceschanged=loadV}}
   function pick(lang){if(!VS.length)loadV();const vs=VS.filter(v=>v.lang.toLowerCase().replace('_','-').startsWith(lang)||(lang==='he'&&/^iw/i.test(v.lang)));return vs.find(v=>/premium|enhanced|natural/i.test(v.name))||vs.find(v=>v.localService)||vs[0]||null}
   /** mode: 'native' — голос греческого/иврита; 'tr' — транскрипция русским голосом */
   function say(text,isH,mode){
@@ -62,8 +65,8 @@ const Speech=(()=>{
     else{phrase=isH?keepNiqqud(text):stripGrc(text);lang=isH?'he':'el'}
     const v=pick(lang);
     if(!v&&mode!=='tr')why=`На этом устройстве нет голоса для ${isH?'иврита':'греческого'}. iPhone/iPad: Настройки → Универсальный доступ → Устно → Голоса → ${isH?'Иврит (Carmit)':'Греческий (Melina)'}. Пока можно нажать «Как читается».`;
-    if(!v&&mode!=='tr')return{ok:false,why};
-    const u=new SpeechSynthesisUtterance(phrase);if(v){u.voice=v;u.lang=v.lang}else u.lang='ru-RU';u.rate=mode==='tr'?.75:.8;
+    if(!v&&mode!=='tr'&&VS.length)return{ok:false,why};
+    const u=new SpeechSynthesisUtterance(phrase);if(v){u.voice=v;u.lang=v.lang}else u.lang=mode==='tr'?'ru-RU':isH?'he-IL':'el-GR';u.rate=mode==='tr'?.75:.8;
     speechSynthesis.speak(u);return{ok:true};
   }
   return{tr,say};

@@ -1,7 +1,6 @@
 'use strict';
 /* Экраны разделов: Полки, Поиск, Заметки, История */
 const Pages=(()=>{
-  const P=()=>$('#page');
   const gdot=bid=>`<span class="gdot g-${genreOf(bid)}"></span>`;
   const refTxt=n=>{const r=Search.ref(n);return `${bookAb(r.book)} ${r.ch}:${r.v}`};
   const GC={law:'#FF6B57',hist:'#FFB020',poe:'#2BB673',pro:'#7C5CFF',gos:'#4C7DFF',epi:'#12B5C4',rev:'#E056A0'};
@@ -25,7 +24,7 @@ const Pages=(()=>{
   function lib(){
     const cont=[...S.tabs.map(t=>t.book+'.'+t.ch),...(S.recent||[])].filter((x,i,a)=>a.indexOf(x)===i&&BI[x.split('.')[0]]!==undefined).slice(0,3);
     const nN=Object.keys(S.notes).length,nH=Object.keys(S.hl).length;
-    P().innerHTML=`<div class="pg"><div class="pghead"><h1>Библиотека</h1></div>`+
+    pane('lib').innerHTML=`<div class="pg"><div class="pghead"><h1>Библиотека</h1></div>`+
       (cont.length?`<section><div class="shelf"><h2>Продолжить</h2></div><div class="cont">`+cont.map(r=>{const[b,c]=r.split('.');return `<button class="go g-${genreOf(b)}" data-go="${r}"><span class="ab">${esc(bookAb(b))}</span><span><b>${esc(bookRu(b))} ${c}</b><small>${esc(S.sel.map(x=>x==='ORIG'?'оригинал':shortName(x)).join(' + '))}</small></span></button>`}).join('')+`</div></section>`:'')+
       LIB.map(s=>`<section><div class="shelf"><h2>${esc(s.shelf)}</h2><span>${esc(s.refs)}</span></div><div class="lrow">${s.items.map(card).join('')}</div></section>`).join('')+
       `<section id="contread"></section>`+`<section id="mybooks"></section>`+`<section><div class="shelf"><h2>Моё</h2></div><div class="lrow">`+
@@ -60,7 +59,7 @@ const Pages=(()=>{
   function search(q,o){
     qinit();if(o&&o.scope){Q.scope=o.scope;persist()}if(o&&o.mode)Q.mode=o.mode;Q.q=q.trim();Q.toggled=new Set();Q.offS=new Set();Q.limit=60;Q.lim={};
     if(Q.q){S.qhist=[Q.q,...S.qhist.filter(x=>x!==Q.q)].slice(0,12);save()}
-    if(S.sec!=='search')showSec('search');else srch();
+    if(S.sec!=='search')showSec('search');else{srch();scrollTo(0,0)}
   }
   function filt(){
     qinit();let h='';
@@ -80,7 +79,7 @@ const Pages=(()=>{
   const refreshFilt=()=>{const d=$('.sfilt');if(!d)return;const s=d.querySelector('summary');d.innerHTML='';d.appendChild(s);s.textContent='Фильтры · '+sumLabel();d.insertAdjacentHTML('beforeend',filt())};
   function srch(){
     qinit();const modes=[['forms','Слова и формы'],['phrase','Точная фраза'],['orig','По оригиналу']];
-    P().innerHTML=`<div class="pg search"><div class="sbar"><form class="sinp" id="qForm"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="qInp" value="${esc(Q.q)}" placeholder="Слово, фраза, ссылка, G26, агапе…" aria-label="Что найти" autocomplete="off" enterkeyhint="search">${Q.q?'<button type="button" id="qClr" aria-label="Очистить">✕</button>':''}</form>`+
+    pane('search').innerHTML=`<div class="pg search"><div class="sbar"><form class="sinp" id="qForm"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="qInp" value="${esc(Q.q)}" placeholder="Слово, фраза, ссылка, G26, агапе…" aria-label="Что найти" autocomplete="off" enterkeyhint="search">${Q.q?'<button type="button" id="qClr" aria-label="Очистить">✕</button>':''}</form>`+
       `<div class="seg" id="modeSeg" role="tablist" aria-label="Режим" ${wantB()?'':'hidden'}>`+modes.map(([m,n])=>`<button data-mode="${m}" class="${Q.mode===m?'on':''}">${n}</button>`).join('')+`</div></div>`+
       `<div class="scope" role="tablist" aria-label="Где искать">`+SC.map(([v,n])=>`<button data-scope="${v}" class="${Q.scope===v?'on':''}">${n}</button>`).join('')+`</div>`+
       `<div class="sgrid"><details class="sfilt" ${isM()?'':'open'}><summary>Фильтры · ${esc(sumLabel())}</summary>${filt()}</details>`+
@@ -283,24 +282,25 @@ const Pages=(()=>{
   function notes(){
     if(NB.want){NB.want=false;NF.tab='nb'}
     const tabs=`<div class="seg nbtabs"><button data-nft="nb" class="${NF.tab==='nb'?'on':''}">Блокнот</button><button data-nft="v" class="${NF.tab==='v'?'on':''}">К стихам и словам</button></div>`;
-    if(NF.tab==='nb'){P().innerHTML=`<div class="pg nbpg"><div class="pghead"><h1>Заметки</h1>${tabs}<span class="spacer"></span><button class="mini" data-m2="data">Файл</button></div><div id="nbbox"></div></div>`;NB.render();return}
+    if(NF.tab==='nb'){pane('notes').innerHTML=`<div class="pg nbpg"><div class="pghead"><h1>Заметки</h1>${tabs}<span class="spacer"></span><button class="mini" data-m2="data">Файл</button></div><div id="nbbox"></div></div>`;NB.render();return}
     const refs=[...new Set([...Object.keys(S.notes),...Object.keys(S.hl)])].filter(r=>BI[r.split('.')[0]]!==undefined);
     const key=r=>{const[b,c,v]=r.split('.');return BI[b]*1e6+(+c)*1000+(+v)};refs.sort((a,b)=>key(a)-key(b));
     const sel=refs.filter(r=>NF.f==='all'||(NF.f==='n'?S.notes[r]:S.hl[r]===NF.f));
     const wk=Object.keys(S.wnotes||{});
-    P().innerHTML=`<div class="pg"><div class="pghead"><h1>Заметки</h1>${tabs}<span class="spacer"></span><button class="mini" data-m2="data">Сохранить в файл / загрузить</button></div>`+
+    pane('notes').innerHTML=`<div class="pg"><div class="pghead"><h1>Заметки</h1>${tabs}<span class="spacer"></span><button class="mini" data-m2="data">Сохранить в файл / загрузить</button></div>`+
       `<div class="nfilt">`+[['all','Все'],['n','С заметками'],['1',''],['2',''],['3',''],['4','']].map(([f,n])=>`<button data-nf="${f}" class="${NF.f===f?'on':''} ${n?'':'sw'}" ${n?'':`style="--sw:var(--hl${f})" aria-label="Цвет ${f}"`}>${n}</button>`).join('')+`</div>`+
       (sel.length?`<div class="rlist" id="nlist">`+sel.map(r=>{const[b,c,v]=r.split('.');return `<button class="res" data-goref="${r}"><span class="ref">${gdot(b)}${esc(bookAb(b))} ${c}:${v}${S.hl[r]?`<span class="swd" style="background:var(--hl${S.hl[r]})"></span>`:''}</span><span class="txt"><span class="vtx" data-vt="${r}">…</span>${S.notes[r]?`<span class="note">${esc(S.notes[r])}</span>`:''}</span></button>`}).join('')+`</div>`:
         `<div class="sempty"><p>${refs.length?'Нет записей с этим фильтром.':'Пока нет заметок и выделений.'}</p><p class="hint">Нажмите на номер стиха в тексте, чтобы выделить его цветом или написать заметку.</p></div>`)+
       (wk.length?`<div class="cap mt">Заметки к словам</div><div class="rlist">`+wk.map(k=>`<button class="res" data-wart="${k}"><span class="ref">${esc(k)}</span><span class="txt"><span class="${k[0]==='H'?'he':'gr'} wlem" data-lem="${k}">${esc(k)}</span><span class="note">${esc(S.wnotes[k])}</span></span></button>`).join('')+`</div>`:'')+`</div>`;
     const pid=primary()||'RST';
-    sel.slice(0,200).forEach(async r=>{const[b,c,v]=r.split('.');const d=await J(`data/tr/${pid}/${b}.json`);const el=$(`[data-vt="${r}"]`);if(el)el.textContent=(d&&d[c]&&d[c][v])||''});
+    const els=new Map($$('#nlist [data-vt]').map(x=>[x.dataset.vt,x])),byB={};sel.forEach(r=>{const b=r.split('.')[0];(byB[b]=byB[b]||[]).push(r)});
+    for(const b in byB)J(`data/tr/${pid}/${b}.json`).then(d=>byB[b].forEach(r=>{const[,c,v]=r.split('.'),el=els.get(r);if(el)el.textContent=(d&&d[c]&&d[c][v])||''}));
     $$('[data-lem]').forEach(async el=>{const e=await lexOf(el.dataset.lem);if(e)el.textContent=e.lemma+' — '+e.gloss});
   }
 
   /* ---------- история ---------- */
   function hist(){
-    P().innerHTML=`<div class="pg"><div class="pghead"><h1>История</h1></div>`+
+    pane('hist').innerHTML=`<div class="pg"><div class="pghead"><h1>История</h1></div>`+
       `<section><div class="shelf"><h2>Открывали</h2>${S.recent.length?'<button class="mini" data-clr="r">Очистить</button>':''}</div>`+
       (S.recent.length?`<div class="cont">`+S.recent.filter(r=>BI[r.split('.')[0]]!==undefined).map(r=>{const[b,c]=r.split('.');return `<button class="go g-${genreOf(b)}" data-go="${r}"><span class="ab">${esc(bookAb(b))}</span><span><b>${esc(bookRu(b))} ${c}</b></span></button>`}).join('')+`</div>`:'<p class="hint">Пока пусто.</p>')+`</section>`+
       `<section><div class="shelf"><h2>Искали</h2>${S.qhist.length?'<button class="mini" data-clr="q">Очистить</button>':''}</div>`+
@@ -316,7 +316,7 @@ const Pages=(()=>{
     const t=e.target;
     const g=t.closest('[data-go]');if(g){const[b,c]=g.dataset.go.split('.');go(b,+c);return}
     const gr=t.closest('[data-goref]');if(gr){const[b,c,v]=gr.dataset.goref.split('.');go(b,+c,+v||0);if(!+v)scrollTo(0,0);return}
-    const op=t.closest('[data-open]');if(op){if(op.dataset.open==='bible')showSec('read');else if(op.dataset.open==='kids')Kids.open();else Lib.open(op.dataset.open);return}
+    const op=t.closest('[data-open]');if(op){if(op.dataset.open==='bible')showSec('read',true);else if(op.dataset.open==='kids')Kids.open();else Lib.open(op.dataset.open);return}
     const q=t.closest('[data-q]');if(q){Q.mode='forms';search(q.dataset.q);return}
     const us=t.closest('[data-unsave]');if(us){S.saved.splice(+us.dataset.unsave,1);save();lib();return}
     const m=t.closest('[data-mode]');if(m){Q.mode=m.dataset.mode;Q.limit=60;$$('[data-mode]').forEach(b=>b.classList.toggle('on',b===m));results();return}
@@ -335,7 +335,7 @@ const Pages=(()=>{
     if(t.closest('[data-dmore]')){Q.lim.D=(Q.lim.D||12)+24;Q.R.D&&Q.R.D();return}
     const lm=t.closest('[data-lm]');if(lm){const id=lm.dataset.lm;Q.lim[id]=(Q.lim[id]||30)+60;Q.R['L'+id]&&Q.R['L'+id]();return}
     const lo=t.closest('[data-lopen]');if(lo){const[w,pid,c,k]=lo.dataset.lopen.split('|');Lib.open(w,pid,c,{k,c});return}
-    if(t.closest('[data-lacct2]')){moreSheet();return}
+    if(t.closest('[data-lacct2]')){accSheet();return}
     const at=t.closest('[data-addtid]');if(at){Q.tids=[...new Set([...tids(),at.dataset.addtid])];persist();refreshFilt();Q.rerunB&&Q.rerunB();return}
     const jp=t.closest('[data-jump]');if(jp){const el=document.getElementById(jp.dataset.jump)||document.getElementById('gw-'+jp.dataset.jump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
     const sv=t.closest('[data-save]');if(sv){const i=S.saved.findIndex(x=>x.q===Q.q);if(i>=0)S.saved.splice(i,1);else S.saved.unshift({q:Q.q,ts:Date.now()});save();sv.textContent=S.saved.some(x=>x.q===Q.q)?'★ В подборках':'☆ Сохранить как подборку';return}

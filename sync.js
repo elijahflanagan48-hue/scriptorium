@@ -3,7 +3,7 @@
 const Sync=(()=>{
   const cfg=window.SCRIPT_CFG||{};
   const enabled=!!cfg.api;const API=(cfg.api||'').replace(/\/$/,''),TK='scriptorium.token';
-  let S=null,hooks=null,user=null,timer=null,busy=false,last=null,msg='';
+  let again=false,S=null,hooks=null,user=null,timer=null,busy=false,last=null,msg='';
   const tok=()=>{try{return localStorage.getItem(TK)||''}catch(e){return''}};
   const setTok=t=>{try{t?localStorage.setItem(TK,t):localStorage.removeItem(TK)}catch(e){}};
   /* закрытые тексты, однажды полученные с сервера, хранятся на устройстве (IndexedDB): читать можно без сети */
@@ -33,6 +33,7 @@ const Sync=(()=>{
     const cu=cachedUser();if(cu){user=cu;h.status()}
     if(tok())api('/api/me').then(r=>{user={email:r.email,access:!!r.access,owner:!!r.owner};saveUser(user);h.status();syncNow()}).catch(e=>{if(e.status===401){setTok('');user=null;saveUser(null);PC.clear()}h.status()});
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)syncNow()});
+    addEventListener('online',()=>{if(user)syncNow()});
   }
   const ensureTs=()=>{
     for(const [t,store] of [['h','hl'],['n','notes'],['w','wnotes'],['f','fix'],['b','nb']])for(const k in S[store]||{}){const key=t+':'+k;if(!S.ts[key])S.ts[key]=1}
@@ -58,7 +59,7 @@ const Sync=(()=>{
     return changed;
   }
   async function syncNow(){
-    if(!enabled||!user||busy)return;busy=true;msg='';
+    if(!enabled||!user)return;if(busy){again=true;return}busy=true;msg='';
     try{
       ensureTs();
       const got=await api('/api/state');
@@ -70,6 +71,8 @@ const Sync=(()=>{
       last=new Date();
     }catch(e){if(e.status===401){setTok('');user=null;saveUser(null);PC.clear()}msg='Не удалось синхронизировать: '+(e.message||e)}
     busy=false;hooks.status();
+    /* пока шла синхронизация, что-то изменили: отправляем и это */
+    if(again){again=false;changed()}
   }
   function changed(){if(!enabled||!user)return;clearTimeout(timer);timer=setTimeout(syncNow,1800)}
   const login=async r=>{setTok(r.token);let m={};try{m=await api('/api/me')}catch(e){}user={email:m.email||r.email,access:!!m.access,owner:!!m.owner};saveUser(user);hooks.status();syncNow()};

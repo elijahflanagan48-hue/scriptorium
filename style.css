@@ -236,7 +236,10 @@ body.insp-open #scrim,body.drawer #scrim{opacity:1;visibility:visible;transition
   .pk .row button{min-width:52px;min-height:44px}.nums button{min-height:44px}
 }
 /* ===== section pages ===== */
-#page[hidden],#reader[hidden]{display:none}
+#page[hidden],.secp[hidden]{display:none}
+/* скрытая глава остаётся готовой: браузер хранит её вёрстку, и возврат в «Читать» мгновенный */
+#reader[hidden]{display:none}
+@supports(content-visibility:hidden){#reader[hidden]{display:block;content-visibility:hidden;height:0!important;min-height:0!important;padding-top:0!important;padding-bottom:0!important;overflow:hidden}}
 .pg{width:min(1240px,100%);margin:0 auto;padding:26px 36px 80px;display:flex;flex-direction:column;gap:26px}
 .pghead{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.pghead h1{margin:0;font-family:var(--serif);font-weight:500;font-size:40px}
 .cap{font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:var(--mute);font-weight:800;margin:0 0 8px}.cap.mt{margin-top:18px}
@@ -323,7 +326,6 @@ html.locked,html.locked body{overflow:hidden;overscroll-behavior:none}
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes popIn{from{opacity:0;transform:translateY(4px) scale(.97)}to{opacity:1;transform:none}}
-#reader.enter,#page:not([hidden]){animation:fadeUp .26s var(--ease) both}
 .ipane{animation:fadeIn .18s ease-out both}
 #pop:not([hidden]),#sugg:not([hidden]){animation:popIn .14s var(--ease) both}
 #menu:not([hidden]){animation:popIn .18s var(--ease) both}
@@ -745,7 +747,7 @@ body.calm *,body.calm *::before,body.calm *::after{transition-duration:0s!import
     font-family:var(--ui);font-size:13.5px;font-weight:800;letter-spacing:.01em;color:var(--ink);transform:translateY(-100%);transition:transform .28s var(--ease);pointer-events:none}
   body.immersive #mini{transform:none;pointer-events:auto}
   #mini svg{width:9px;height:6px;fill:none;stroke:var(--mute);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-  #miniP{position:absolute;left:0;bottom:-1px;height:2px;width:calc(var(--rp,0)*100%);background:var(--accent);border-radius:0 2px 2px 0;transition:width .15s linear}
+  #miniP{position:absolute;left:0;bottom:-1px;height:2px;width:100%;transform:scaleX(0);transform-origin:left;background:var(--accent)}
 }
 /* чёткость текста */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -877,13 +879,13 @@ body{text-rendering:optimizeLegibility;font-kerning:normal;font-optical-sizing:a
 #tabbar.fx button{position:relative;z-index:1}
 .tbpill{position:absolute;left:0;top:0;z-index:0;width:60px;height:34px;border-radius:999px;pointer-events:none;opacity:0;
   background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 10%,transparent);
-  transition:opacity .3s var(--ease);will-change:transform,width}
-#tabbar.fx button{transition:color .35s var(--ease) .08s}
+  will-change:transform}
+#tabbar.fx button{transition:color .14s}
 
 /* цвета разделов в нижней панели */
 @property --tbc{syntax:'<color>';inherits:true;initial-value:#4C7DFF}
 @property --tbi{syntax:'<color>';inherits:true;initial-value:#2653D6}
-#tabbar.fx{transition:--tbc .55s var(--ease),--tbi .55s var(--ease),transform .28s var(--ease);
+#tabbar.fx{transition:transform .28s var(--ease);touch-action:none;
   background:linear-gradient(to top,color-mix(in srgb,var(--tbc) 7%,color-mix(in srgb,var(--paper) 92%,transparent)),color-mix(in srgb,var(--paper) 92%,transparent) 70%)!important}
 #tabbar.fx::before{content:"";position:absolute;left:0;right:0;top:-1px;height:1px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--tbc) 45%,transparent),transparent);opacity:.7}
 .tbpill{background:color-mix(in srgb,var(--tbc) 18%,transparent);box-shadow:0 6px 16px -6px color-mix(in srgb,var(--tbc) 45%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--tbc) 16%,transparent)}
@@ -941,7 +943,7 @@ body{text-rendering:optimizeLegibility;font-kerning:normal;font-optical-sizing:a
   body.immersive #tabbar{transform:translate(-50%,calc(100% + 40px))!important}
   #top{padding-left:max(24px,calc(50% - 360px));padding-right:max(24px,calc(50% - 360px))}
   #reader{padding-left:max(28px,calc(50% - 330px))!important;padding-right:max(28px,calc(50% - 330px))!important}
-  #page>.pg{max-width:680px;margin-left:auto;margin-right:auto}
+  #page>.secp>.pg{max-width:680px;margin-left:auto;margin-right:auto}
   #modal:not(.drop) .sheet{max-width:640px;margin:0 auto;border-radius:28px 28px 0 0}
   #modal.drop .sheet{max-width:620px;margin:0 auto}
   #inspector{left:50%!important;right:auto!important;width:min(660px,100%)!important;margin-left:calc(min(660px,100%) / -2)}
@@ -1239,7 +1241,24 @@ body.sec-read #dstrip{display:block}
   opacity:0;transform:translateY(-8px);pointer-events:none;transition:opacity .2s,transform .22s var(--ease,ease)}
 #dsT b{font-weight:800}#dsT span{color:var(--mute);font-weight:600;overflow:hidden;text-overflow:ellipsis}#dsT span::before{content:'·';margin-right:10px;opacity:.6}
 #dsT:hover b{color:var(--accent-ink)}
-#dsP{position:absolute;left:0;top:33px;height:2px;width:calc(var(--rp,0)*100%);background:var(--accent);border-radius:0 2px 2px 0;opacity:0;transition:opacity .2s,width .15s linear;pointer-events:none}
+#dsP{position:absolute;left:0;top:33px;height:2px;width:100%;transform:scaleX(0);transform-origin:left;background:var(--accent);opacity:0;transition:opacity .2s;pointer-events:none}
 body.sec-read.ds-on #dsT{opacity:1;transform:none;pointer-events:auto}body.sec-read.ds-on #dsP{opacity:.8}
 body.bkmode #dstrip{display:none}
 @media(max-width:820px),(pointer:coarse) and (max-height:500px){#dstrip{display:none!important}}
+
+/* ---------- правки 18.12.2026 ---------- */
+/* длинные названия в карточках переносятся, а не обрезаются */
+.lcard .t{overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}
+/* «Где искать»: на телефоне все пять областей видны сразу */
+@media(max-width:480px){.scope{gap:3px}.scope button{flex:1 0 auto;padding:9px 8px;font-size:13px}}
+@media(max-width:360px){.scope button{flex:none}}
+@media(max-width:480px){.scope{gap:2px}.scope button{padding:9px 6px;font-size:12.5px}}
+/* кнопка «назад» не переносится на две строки */
+.lhd .mini{white-space:nowrap;flex:none}.lhd h1{min-width:0;overflow-wrap:anywhere}
+@media(max-width:480px){.lhd h1{font-size:19px;line-height:1.2}}
+.plp>.mini[data-plback]{align-self:flex-start}
+/* шесть размеров шрифта — в один ряд на телефоне */
+@media(max-width:480px){.rseg:has(>[data-rk="fs"]),.rseg:has(>[data-bkrd="fs"]){flex-wrap:nowrap}.rseg>[data-rk="fs"],.rseg>[data-bkrd="fs"]{min-width:0;padding:8px 0}}
+#menu .acts{flex-wrap:wrap}#menu .acts button{white-space:nowrap;padding:7px 10px}
+/* крестик виден и там, где у карточки нет цветной шапки */
+#inspector:not(:has(.ihero)) #inspClose{background:var(--chip);color:var(--ink)}

@@ -138,6 +138,20 @@ def check_browser():
                     txt = pg.locator('#inspBody').inner_text()
                     if expect not in txt: errs.append(f'«{word}» ({ref}) открыл не ту карточку: {txt[:40]!r}')
                     pg.keyboard.press('Escape')
+                # переходы между разделами: быстрые нажатия не теряются, место сохраняется, опоздавшая загрузка не уводит со страницы
+                pg.wait_for_timeout(400); pg.evaluate("scrollTo(0,0);document.body.classList.remove('immersive')"); pg.wait_for_timeout(400)
+                if name in ('телефон', 'iPad mini'):
+                    for s1 in ['lib', 'search', 'notes', 'read', 'lib', 'read']:
+                        b1 = pg.locator(f'#tabbar [data-sec="{s1}"]').bounding_box()
+                        pg.touchscreen.tap(b1['x'] + b1['width'] / 2, b1['y'] + b1['height'] / 2); pg.wait_for_timeout(130)
+                        if pg.evaluate('S.sec') != s1: errs.append(f'быстрое нажатие на раздел «{s1}» потерялось')
+                pg.evaluate("Lib.open('josephus')"); pg.wait_for_selector('.lrd .lv', timeout=20000); pg.evaluate('scrollTo(0,600)'); pg.wait_for_timeout(200)
+                pg.evaluate("showSec('read',true)"); pg.wait_for_timeout(200); pg.evaluate("showSec('lib',true)"); pg.wait_for_timeout(300)
+                if not pg.evaluate("!!$('.lrd-pg')&&Math.abs(scrollY-600)<4"): errs.append('возврат в «Полки» потерял открытую книгу или место')
+                pg.evaluate("void Rdr.openLib('philo');showSec('read',true)"); pg.wait_for_timeout(1500)
+                if pg.evaluate("S.sec!=='read'||document.body.classList.contains('bkmode')"): errs.append('загрузившаяся книга увела из «Читать»')
+                # озвучка: кнопки не падают с ошибкой
+                pg.evaluate("Speech.say('λόγος',false,'n');Speech.say('דָּבָר',true,'n');Speech.say('λόγος',false,'tr')")
                 for e in errs: err(f'[{name}]', e)
                 ctx.close()
             br.close()

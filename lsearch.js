@@ -97,7 +97,7 @@ const LSearch=(()=>{
   }
   /* ---------- заметки ---------- */
   function searchNotes(q,P){
-    const lang=scriptOf(q)||'ru',m=matcher(P,lang);if(m.empty)return{verse:[],word:[]};
+    const lang=scriptOf(q)||'ru',m=matcher(P,lang);if(m.empty)return{verse:[],word:[],nb:[]};
     const rgx=text=>m.test(norm(text),'');
     const verse=Object.entries(S.notes||{}).filter(([r,t])=>BI[r.split('.')[0]]!==undefined&&rgx(t)).map(([r,t])=>({ref:r,t,m}));
     const word=Object.entries(S.wnotes||{}).filter(([,t])=>rgx(t)).map(([k,t])=>({k,t,m}));

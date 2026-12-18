@@ -1,69 +1,54 @@
 'use strict';
 /* Ad fontes: переход между разделами нижней панели (телефон).
-   1) «Капля»: подсветка активного раздела — одна мягкая капсула, которая перетекает
-      к новому разделу, как капля ртути: сначала тянется передним краем, затем подтягивает задний,
-      слегка сплющиваясь посередине пути.
-   2) Значок нового раздела «прорисовывается» штрихом, как пером, и наполняется цветом.
-   3) Страница входит с той стороны, куда двинулась капля: лёгкий сдвиг, проявление из дымки. */
-(()=>{
-  const TB=$('#tabbar');if(!TB||!Element.prototype.animate)return;
-  const calm=()=>S.calm||matchMedia('(prefers-reduced-motion: reduce)').matches;
+   Раздел показывается сразу, в том же кадре (showSec в app.js); здесь — только короткое сопровождение:
+   капсула-«капля» перетекает к новому разделу, значок прорисовывается, страница чуть входит со стороны движения.
+   Всё движется через transform и opacity: это делает видеокарта, и анимация не тормозит даже на длинных главах.
+   Новое нажатие не ждёт конца прежней анимации. */
+const TabFx=(()=>{
+  const TB=$('#tabbar');if(!TB||!Element.prototype.animate)return{go(){},tint(){}};
+  const RM=matchMedia('(prefers-reduced-motion: reduce)'),calm=()=>S.calm||RM.matches;
   const pill=document.createElement('i');pill.className='tbpill';pill.setAttribute('aria-hidden','true');
   TB.prepend(pill);TB.classList.add('fx');
   const ORDER=['read','lib','search','notes','more'];
-  const keyOf=s=>['set','hist','plans'].includes(s)?'more':s;
+  const keyOf=s=>['set','hist','plans'].includes(s)?'more':s||'read';
   const btn=k=>k==='more'?$('#mMore'):TB.querySelector(`[data-sec="${k}"]`);
-  let last=null,lastKey=null,lastKeyPrev=null,anim=null;
+  let key=null,last=null,G={},pa=null,ea=null;
   /* у каждого раздела свой цвет: Читать — синий, Полки — янтарь, Поиск — бирюза, Заметки — роза, Ещё — фиалка */
   const HUE={read:['#4C7DFF','#2653D6','#9DB8FF'],lib:['#E39A2B','#A8650E','#F2C27E'],search:['#16A3A8','#0B7A7F','#7FDDE0'],notes:['#E2627F','#B63A58','#F4A3B5'],more:['#8B6CF0','#5F45C4','#C4B5FF']};
   const night=()=>{try{return themeById(effTheme()).night}catch(e){return false}};
-  const tint=k=>{const h=HUE[k]||HUE.read;TB.style.setProperty('--tbc',h[0]);TB.style.setProperty('--tbi',night()?h[2]:h[1])};
-
-  function geo(k){const b=btn(k);if(!b)return null;const t=b.querySelector('.tbi').getBoundingClientRect(),r=TB.getBoundingClientRect();
-    return{x:t.left-r.left,y:t.top-r.top,w:t.width,h:t.height}}
-  const set=g=>{pill.style.transform=`translate(${g.x}px,${g.y}px)`;pill.style.width=g.w+'px';pill.style.height=g.h+'px'};
-
+  let tk='';
+  function tint(){const k=key||'read',n=night(),t=k+n;if(t===tk)return;tk=t;const h=HUE[k];TB.style.setProperty('--tbc',h[0]);TB.style.setProperty('--tbi',n?h[2]:h[1])}
+  /* место каждой кнопки измеряем один раз, а не при каждом нажатии */
+  function geo(k){if(G[k])return G[k];const b=btn(k);if(!b||!isM()||!TB.offsetWidth)return null;
+    const t=b.querySelector('.tbi');let x=0,y=0,e=t;while(e&&e!==TB){x+=e.offsetLeft;y+=e.offsetTop;e=e.offsetParent}
+    return G[k]={x,y,w:t.offsetWidth,h:t.offsetHeight}}
   function move(k,animate){
-    const g=geo(k);if(!g||!isM()){pill.style.opacity=0;return}
-    pill.style.opacity=1;
-    if(!animate||!last||calm()||Math.abs(last.x-g.x)<2){if(anim)anim.cancel();set(g);last=g;return}
-    const a=last,right=g.x>a.x,ca=(HUE[lastKeyPrev]||HUE.read)[0],cb=(HUE[k]||HUE.read)[0],L=Math.min(a.x,g.x),R=Math.max(a.x+a.w,g.x+g.w),sq=g.h*.16;
-    if(anim)anim.cancel();
-    anim=pill.animate([
-      {transform:`translate(${a.x}px,${a.y}px)`,width:a.w+'px',height:a.h+'px'},
-      {transform:`translate(${right?a.x:L}px,${g.y+sq/2}px)`,width:(R-L)+'px',height:(g.h-sq)+'px',offset:.46},
-      {transform:`translate(${g.x}px,${g.y}px)`,width:g.w+'px',height:g.h+'px'}
-    ],{duration:560,easing:'cubic-bezier(.62,0,.24,1)'});
-    pill.style.background=`linear-gradient(${right?'90deg':'270deg'},color-mix(in srgb,${ca} 18%,transparent),color-mix(in srgb,${cb} 22%,transparent))`;
-    anim.onfinish=()=>{pill.style.background=''};
-    set(g);last=g;
+    const g=geo(k);if(!g){pill.style.opacity=0;last=null;return}
+    const to=`translate(${g.x}px,${g.y}px)`;pill.style.opacity=1;
+    if(!last||last.w!==g.w||last.h!==g.h){pill.style.width=g.w+'px';pill.style.height=g.h+'px'}
+    pill.style.transform=to;const a=last;last=g;if(pa){pa.cancel();pa=null}
+    if(!animate||!a||calm()||a.x===g.x)return;
+    const mx=(a.x+g.x)/2,st=Math.min(1.7,1+Math.abs(g.x-a.x)/260);
+    pa=pill.animate([{transform:`translate(${a.x}px,${a.y}px) scale(1)`},{transform:`translate(${mx}px,${g.y}px) scale(${st},.84)`,offset:.42},{transform:to+' scale(1)'}],{duration:240,easing:'cubic-bezier(.4,0,.2,1)'});
   }
-  /* значок прорисовывается штрихом */
   function draw(k){
-    if(calm())return;const b=btn(k);if(!b)return;const svg=b.querySelector('svg');if(!svg)return;
-    svg.querySelectorAll('path:not(.f),rect:not(.f),circle:not(.f)').forEach((el,i)=>{
-      el.setAttribute('pathLength','1');
-      el.animate([{strokeDasharray:'1 1',strokeDashoffset:1},{strokeDasharray:'1 1',strokeDashoffset:0}],{duration:620,delay:120+i*55,easing:'cubic-bezier(.45,.05,.25,1)',fill:'backwards'});
-    });
-    svg.querySelectorAll('.f').forEach(el=>el.animate([{opacity:0,transform:'scale(.6)'},{opacity:.22,transform:'scale(1)'}],{duration:520,delay:380,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
-    b.animate([{transform:'translateY(0)'},{transform:'translateY(-2px)',offset:.45},{transform:'translateY(0)'}],{duration:520,delay:180,easing:'cubic-bezier(.3,.7,.3,1)'});
+    const b=btn(k),svg=b&&b.querySelector('svg');if(!svg)return;
+    svg.querySelectorAll('path:not(.f),rect:not(.f),circle:not(.f)').forEach(el=>{el.setAttribute('pathLength','1');
+      el.animate([{strokeDasharray:'1 1',strokeDashoffset:.75},{strokeDasharray:'1 1',strokeDashoffset:0}],{duration:230,easing:'cubic-bezier(.3,.1,.2,1)'})});
   }
-  /* новая страница входит со стороны движения */
-  function enter(dir){
-    if(calm())return;const el=S.sec==='read'?$('#reader'):$('#page');if(!el)return;
-    el.animate([
-      {opacity:0,transform:`translate3d(${dir*22}px,6px,0) scale(.992)`,filter:'blur(5px)'},
-      {opacity:1,transform:'none',filter:'blur(0)'}
-    ],{duration:460,easing:'cubic-bezier(.16,.84,.3,1)'});
+  function enter(s,dir){
+    const el=s==='read'?$('#reader'):pane(s);if(ea)ea.cancel();
+    ea=el.animate([{opacity:.35,transform:`translate3d(${isM()?dir*14:0}px,0,0)`},{opacity:1,transform:'none'}],{duration:isM()?170:120,easing:'cubic-bezier(.2,.8,.2,1)'});
   }
-  function onChange(){
-    const k=keyOf(S.sec||'read');if(k===lastKey){tint(k);move(k,false);return}
-    const from=lastKey;lastKeyPrev=from;lastKey=k;tint(k);
-    if(from==null){move(k,false);return}
-    move(k,true);draw(k);
-    enter(Math.sign(ORDER.indexOf(k)-ORDER.indexOf(from))||1);
+  function go(s,was){
+    const k=keyOf(s),from=key;key=k;tint();move(k,from!=null&&from!==k);
+    if(calm()||was===s||was==null)return;
+    if(from!==k&&isM())draw(k);
+    enter(s,Math.sign(ORDER.indexOf(k)-ORDER.indexOf(from||'read'))||1);
   }
-  new MutationObserver(onChange).observe(document.body,{attributes:true,attributeFilter:['class']});
-  addEventListener('resize',()=>{last=null;move(keyOf(S.sec||'read'),false)});
-  setTimeout(onChange,60);
+  const reset=()=>{G={};last=null;move(key||keyOf(S.sec),false)};
+  addEventListener('resize',reset);try{document.fonts.ready.then(reset)}catch(e){}
+  const l=document.querySelector('link[href^="style.css"]');if(l&&!l.dataset.ok)l.addEventListener('load',()=>setTimeout(reset,30));
+  requestAnimationFrame(()=>{key=keyOf(S.sec);tint();reset()});
+  return{go,tint};
 })();

@@ -45,14 +45,18 @@ const Search=(()=>{
   }
 
   /* ---- index ---- */
-  async function index(tid,prog){
-    if(IX[tid])return IX[tid];
+  const IXP={};
+  /* один и тот же индекс не строим дважды; работа идёт кусочками по ~8 мс, чтобы экран оставался отзывчивым */
+  const breather=()=>{let t=performance.now(),n=0;return async()=>{if((++n&63)||performance.now()-t<8)return;await new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=r;c.port2.postMessage(0)});t=performance.now()}};
+  const index=(tid,prog)=>IX[tid]?Promise.resolve(IX[tid]):IXP[tid]||(IXP[tid]=build(tid,prog).finally(()=>{delete IXP[tid]}));
+  async function build(tid,prog){
+    const br=breather();
     const T=TRS[tid];let done=0;
     const pre=await J(`data/ix/${tid}.json`);
     if(pre){
       const ids=pre.ids,txt=pre.txt,tok=new Map();
-      for(const w in pre.tok){const d=pre.tok[w];let s=0;const a=new Array(d.length);for(let i=0;i<d.length;i++){s+=d[i];a[i]=s}tok.set(w,a)}
-      const stem=T.lang==='ru'?stemRu:stemEn,stems=new Map();for(const w of tok.keys())stems.set(w,stem(w));
+      for(const w in pre.tok){const d=pre.tok[w];let s=0;const a=new Array(d.length);for(let i=0;i<d.length;i++){s+=d[i];a[i]=s}tok.set(w,a);await br()}
+      const stem=T.lang==='ru'?stemRu:stemEn,stems=new Map();for(const w of tok.keys()){stems.set(w,stem(w));await br()}
       const t2s=(isPriv(tid)?(Sync.user&&Sync.user.access?await Sync.pget('t2s/'+tid+'/all').catch(()=>null):null):await J(`data/t2s/${tid}.json`))||{};
       const pos=new Map();ids.forEach((n,k)=>pos.set(n,k));prog&&prog(1,1);
       return IX[tid]={tid,lang:T.lang,ids,txt,tok,stem,stems,t2s,pos,flat:null,rev:null};

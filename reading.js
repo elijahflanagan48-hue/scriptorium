@@ -123,10 +123,12 @@ $('#modal').addEventListener('click',e=>{
 })();
 
 /* ---------- при чтении панели прячутся, при прокрутке вверх — возвращаются ---------- */
-(()=>{let last=scrollY,acc=0;
+(()=>{let last=scrollY,acc=0,q=0;
+  /* полоска прогресса: двигаем сам элемент (раньше менялась переменная на всей странице и браузер пересчитывал стили каждого слова) */
+  const prog=()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;const H=document.documentElement.scrollHeight-innerHeight,v=H>0?Math.min(1,Math.max(0,scrollY/H)).toFixed(3):0;for(const id of ['miniP','dsP']){const el=document.getElementById(id);if(el)el.style.transform=`scaleX(${v})`}})};
   addEventListener('scroll',()=>{
     const y=scrollY,dy=y-last;last=y;
-    if(S.sec==='read'||document.body.classList.contains('bkmode')){const H=document.documentElement.scrollHeight-innerHeight;document.body.style.setProperty('--rp',H>0?Math.min(1,y/H).toFixed(3):0)}
+    if(S.sec==='read'||document.body.classList.contains('bkmode'))prog()
     const bk=document.body.classList.contains('bkmode');
     if(!isM()||S.noImm||!(bk||S.sec==='read')||document.documentElement.classList.contains('locked')){document.body.classList.remove('immersive');return}
     acc=(dy>0)===(acc>0)?acc+dy:dy;

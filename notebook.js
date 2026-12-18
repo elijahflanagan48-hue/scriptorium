@@ -73,7 +73,12 @@ const NB=(()=>{
   const autosize=()=>{};
   /* изменения в тексте: сохраняем HTML и простой текст (для списка, поиска и распознавания ссылок) */
   function edited(){const n=all()[st.open],el=$('#nbtext');if(!n||!el)return;NBE.normalize(el);n.h=el.innerHTML;n.b=join();n.u=Date.now();
-    clearTimeout(st.ti);st.ti=setTimeout(()=>{stamp('b:'+st.open);refreshList();refreshRefs()},600)}
+    const id=st.open;if(st.dirty&&st.dirty!==id)stamp('b:'+st.dirty);st.dirty=id;
+    clearTimeout(st.ti);st.ti=setTimeout(()=>{flush();refreshList();refreshRefs()},600)}
+  /* дописать несохранённое: при переходе к другой заметке, в другой раздел и при закрытии приложения */
+  const flush=()=>{const id=st.dirty;st.dirty=null;clearTimeout(st.ti);if(id)stamp('b:'+id)};
+  addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
+  function leave(){flush();const id=st.open;dropEmpty(id);if(id&&!all()[id])st.open=null;closePop()}
   function hook(){const el=$('#nbtext');if(!el)return;NBE.attach(el,{onChange:edited,onRef:()=>{st.ins=true;addSheet()}});
     el.addEventListener('input',edited);el.addEventListener('focusout',()=>{if(NBE.linkify(el))edited()});
     if(NBE.linkify(el)){const n=all()[st.open];if(n)n.h=el.innerHTML}}
@@ -92,7 +97,7 @@ const NB=(()=>{
 
   /* ---------- предпросмотр ссылки ---------- */
   async function preview_(a,el,inline){
-    if(a.k==='l'){Lib.open(a.w,a.p,a.c,{k:String(a.v),c:String(a.c)});return}
+    if(a.k==='l'){Lib.open(a.w,a.p,a.c,a.v===''?null:{k:String(a.v),c:String(a.c)});return}
     const[b,c,v]=a.r.split('.'),pop=$('#nbpop')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'nbpop',className:'nbpop'}));
     pop.innerHTML=`<div class="h"><b>${esc(bookRu(b))} ${c}:${v}${a.e?'–'+a.e:''}</b></div><div class="t">Загружаю…</div>`;pop.hidden=false;place(pop,el);
     const d=await loadChapter(b,+c),p=primary();const vs=[];for(let i=+v;i<=(a.e||+v);i++){const x=p&&d.tr[p]&&d.tr[p][i];if(x)vs.push(`<sup>${i}</sup>${esc(x)}`)}
@@ -153,5 +158,5 @@ const NB=(()=>{
   /* пришли изменения с другого устройства */
   function applied(){if(S.sec!=='notes'||!$('#nbbox'))return;const ta=$('#nbtext'),n=all()[st.open];
     if(!n||!ta){render();return}const ti=$('#nbtitle'),[a]=split(n.b);if(!ta.contains(document.activeElement)&&document.activeElement!==ti){const h=bodyHTML(n);if(ta.innerHTML!==h)ta.innerHTML=h;if(ti.value!==a)ti.value=a}refreshList();refreshRefs()}
-  return{render,applied,create,attach,pick,openNote,detect,title,get open(){return st.open},set open(v){st.open=v},want:false};
+  return{leave,render,applied,create,attach,pick,openNote,detect,title,get open(){return st.open},set open(v){st.open=v},want:false};
 })();

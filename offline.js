@@ -5,9 +5,9 @@ const Offline=(()=>{
   const K='adfontes.off',CN='scriptorium-3';
   let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
   const sv=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
-  let run=null,prog=null;
+  let run=null,prog=null;const bad={};
   const ping=()=>{if(typeof Settings!=='undefined'&&S.sec==='set')try{Settings.render()}catch(e){}};
-  async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const x=items[i++];await fn(x).catch(()=>{});prog.done++;if(prog.done%25===0)ping()}}))}
+  async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const x=items[i++];await fn(x).catch(()=>{prog.fail=(prog.fail||0)+1});prog.done++;if(prog.done%25===0)ping()}}))}
   async function pub(url){const c=await caches.open(CN);if(await c.match(url))return;const r=await fetch(url);if(!r.ok)throw 0;await c.put(url,r)}
   const priv=key=>Sync.pcached(key).then(h=>h?0:Sync.pget(key));
   function plan(id){
@@ -31,7 +31,8 @@ const Offline=(()=>{
       while(Q.length){const id=Q.shift();if(!IDX||!BOOKS||!window.caches)break;
         const T=plan(id);prog={id,done:0,total:T.length};ping();
         await pool(T,4,f=>f());
-        if(prog.done>=T.length){st[id]={t:Date.now(),n:T.length};sv()}
+        /* отмечаем «на устройстве», только если скачалось всё; иначе можно нажать ещё раз — докачается недостающее */
+        if(prog.done>=T.length&&!prog.fail){st[id]={t:Date.now(),n:T.length};delete bad[id];sv()}else bad[id]=prog.fail;
         prog=null;ping()}
     })().catch(()=>{}).finally(()=>{run=null;prog=null;ping()});
     return run}
@@ -54,9 +55,8 @@ const Offline=(()=>{
       let tried=[];try{tried=JSON.parse(localStorage.getItem(K+'.auto')||'[]')}catch(e){}
       const ids=['RST'].filter(x=>TRS[x]).filter(id=>!st[id]&&!tried.includes(id));
       if(!ids.length)return;
-      localStorage.setItem(K+'.auto',JSON.stringify([...tried,...ids]));
-      ids.forEach(start)}catch(e){}}
+      ids.forEach(id=>Promise.resolve(start(id)).then(()=>{if(st[id])localStorage.setItem(K+'.auto',JSON.stringify([...new Set([...tried,id])]))}))}catch(e){}}
   addEventListener('load',()=>setTimeout(()=>{const w=()=>{if(typeof IDX!=="undefined"&&IDX&&BOOKS&&BOOKS.length)auto();else setTimeout(w,2000)};w()},12000));
   const status=id=>st[id]?new Date(st[id].t).toLocaleDateString('ru-RU'):null;
-  return{start,drop,status,queued:id=>Q.includes(id),get busy(){return prog}}
+  return{start,drop,status,failed:id=>bad[id]||0,queued:id=>Q.includes(id),get busy(){return prog}}
 })();
