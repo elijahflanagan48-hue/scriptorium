@@ -4,7 +4,7 @@
    (EPUB, FB2, DOCX, TXT, HTML), которые хранятся на этом устройстве (IndexedDB).
    Позиция чтения запоминается для каждой книги. */
 const Rdr=(()=>{
-  const P=()=>$('#page');
+  const P=()=>pane('lib');
   let B=null,POS=null,CH=null,saveT=0;
   const RP=()=>S.rpos||(S.rpos={});
   const num=k=>{const m=/^\d+/.exec(k);return m?+m[0]:0};
@@ -236,11 +236,9 @@ const Rdr=(()=>{
 
   /* ---------- показ ---------- */
   const words=v=>Array.isArray(v)?v.map(x=>`<span class="w" data-f="${esc(x[0])}" data-s="${esc(x[1]||'')}">${esc(x[0])}</span>`).join(' '):esc(v).replace(/\n/g,'<br>');
-  async function show(src,pos,keepY){
-    B=src;const box=P();
-    if(S.sec!=='lib')showSec('lib');
-    document.body.classList.add('bkmode');
-    const ch=await B.chapter(pos);CH=ch;POS=ch.pos||pos;
+  async function show(src,pos,keepY,tk){
+    const t0=tk||++LT;if(t0!==LT)return;B=src;const box=P();
+    const ch=await B.chapter(pos);if(t0!==LT)return;CH=ch;POS=ch.pos||pos;
     const rp=RP()[B.key]||{};const y=keepY?rp.y||0:0;
     RP()[B.key]={pos:POS,y,t:Date.now(),title:B.title,lbl:ch.mini||''};S.rlast=B.key;touchSettings();save();
     const lang=ch.lang==='grc'?' lang="grc"':ch.lang==='heb'?' lang="he" dir="rtl"':ch.lang==='en'?' lang="en"':' lang="ru"';
@@ -263,13 +261,13 @@ const Rdr=(()=>{
         ${ch.src?`<div class="bksrc">${esc(ch.src)}</div>`:''}
       </article>`;
     }
-    box.innerHTML=h+'</div>';
-    const mt=$('#miniT');if(mt)mt.textContent=ch.mini||B.title;topLib(ch.mini||B.title);
-    if(y){const el=box.querySelector(`.bkt [data-i="${y}"]`);if(el){scrollTo(0,el.getBoundingClientRect().top+scrollY-90);return}}
-    scrollTo(0,0);
+    box.innerHTML=h+'</div>';const here=S.sec==='lib';if(here)document.body.classList.add('bkmode');
+    const mt=$('#miniT');if(mt&&here)mt.textContent=ch.mini||B.title;topLib(ch.mini||B.title);
+    if(y){const el=box.querySelector(`.bkt [data-i="${y}"]`);if(el&&here){scrollTo(0,el.getBoundingClientRect().top+scrollY-90);return}}
+    secScroll('lib',0);
   }
-  async function openLib(id,pos){const s=await libSrc(id);if(!s)return;const rp=RP()['lib:'+id];show(s,pos||(rp&&rp.pos)||'',!pos&&!!rp)}
-  async function openOwn(id){const s=await ownSrc(id);if(!s){alert('Книга не найдена на этом устройстве');return}const rp=RP()['own:'+id];show(s,rp?rp.pos:'0',!!rp)}
+  async function openLib(id,pos){const t0=enterLib(),s=await libSrc(id);if(!s||t0!==LT)return;const rp=RP()['lib:'+id];show(s,pos||(rp&&rp.pos)||'',!pos&&!!rp,t0)}
+  async function openOwn(id){const t0=enterLib(),s=await ownSrc(id);if(t0!==LT)return;if(!s){alert('Книга не найдена на этом устройстве');showSec('lib');return}const rp=RP()['own:'+id];show(s,rp?rp.pos:'0',!!rp,t0)}
   /* запоминаем абзац, на котором остановились */
   addEventListener('scroll',()=>{
     if(!B||!document.body.classList.contains('bkmode'))return;
@@ -323,7 +321,7 @@ const Rdr=(()=>{
       touchSettings();aa(true);return}
     const th=t.closest('#sheet [data-bkth]');if(th){S.tAuto='';S.theme=th.dataset.bkth;touchSettings();applyBody();aa(true);return}
     const b=t.closest('[data-bk]');if(!b)return;const a=b.dataset.bk;
-    if(a==='back'){const s=S.lib||{};showSec('lib');if(B&&B.kind==='lib'&&s.w)Lib.open(s.w,s.p,s.c)}
+    if(a==='back'){if(B&&B.kind==='lib'){const [p,c]=String(POS||'').split('|');Lib.open(B.w.id,p,c||null);scrollTo(0,0)}else showSec('lib')}
     if(a==='toc')toc();
     if(a==='aa')aa();
     if(a==='acc')accSheet();
@@ -338,6 +336,5 @@ const Rdr=(()=>{
       try{const b=await importFile(f);openOwn(b.id)}catch(err){alert(err.message||'Не удалось открыть файл');shelf()}}
   });
   document.addEventListener('click',e=>{const w=e.target.closest('.bkt .w[data-s]');if(w&&w.dataset.s)inspect([w.dataset.f,w.dataset.s,''],w.dataset.s[0]==='H',null,null)});
-  function resume(){const k=S.rlast||'',i=k.indexOf(':');if(i<0)return false;const t=k.slice(0,i),id=k.slice(i+1);if(!RP()[k])return false;if(t==='lib')openLib(id);else if(t==='own')openOwn(id);else return false;return true}
-  return{openLib,openOwn,toc,shelf,importFile,resume,get on(){return document.body.classList.contains('bkmode')}};
+  return{openLib,openOwn,toc,shelf,importFile,refresh:()=>{if(B)show(B,POS,true)},get on(){return document.body.classList.contains('bkmode')}};
 })();

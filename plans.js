@@ -142,7 +142,7 @@ const Plans=(()=>{
       <div class="plpick"><div class="plh">День ${VSEL+1} · ${fmtD(sdd,{day:'numeric',month:'long',weekday:'short'})}</div><div class="plpr">${esc(label(p.D[VSEL]))}</div></div>`;
     h+=`<details class="plall"><summary>Все ${N} ${pl(N,'день','дня','дней')} списком</summary><div class="pldays">${p.D.map((d,i)=>{const dt=new Date(sd);dt.setDate(dt.getDate()+i);return `<button data-plsel="${i}"><b>${i+1}</b><span class="pldt">${fmtD(dt,{day:'numeric',month:'short'})}</span>${esc(label(d))}</button>`}).join('')}</div></details>`;
     h+=`<div class="plcta"><button class="sbtn pri" data-plbegin="${id}">${P()[id]?'План уже идёт':`Начать план · ${fmtD(sd)}`}</button></div></div>`;
-    const y=scrollY,first=!$('#page .pld');$('#page').innerHTML=h;if(first)scrollTo(0,0);else scrollTo(0,y);
+    const y=scrollY,first=!$('.pld',pane('plans'));pane('plans').innerHTML=h;if(first)scrollTo(0,0);else scrollTo(0,y);
     if(first)$('#page .pld').classList.add('anim');
   }
   /* ---------- страница планов ---------- */
@@ -173,7 +173,7 @@ const Plans=(()=>{
     h+=`<h5>${act.length?'Ещё планы':'Выберите план'}</h5><div class="plcat">${free.map(d=>{const P0=plan(d.id),n=P0.D.length,c=P0.D.flat().length;return `<button class="plopt" data-plview="${d.id}" style="--pc:${d.c}"><div><b>${esc(d.name)}</b><span>${esc(d.sub)}</span><small>${n} ${pl(n,'день','дня','дней')} · ${c} ${pl(c,'глава','главы','глав')} · ~${Math.max(1,Math.round(c/n*4))} мин в день</small></div><i class="plgo">›</i></button>`}).join('')}
       <button class="plopt own" data-plview="book"><div><b>План по книге</b><span>Любая книга Библии за выбранное число дней</span><small>Выберите книгу и темп — увидите расписание</small></div><i class="plgo">›</i></button></div>`;
     h+=`<p class="hint">День засчитывается сам, когда вы прочитали все его главы (хотя бы 40 секунд на главе), или отметьте его вручную. Хронологический порядок — по плану <a href="https://www.blueletterbible.org/assets-v3/pdf/dbrp/1Yr_ChronologicalPlan.pdf" target="_blank" rel="noopener">Blue Letter Bible</a>; датировка некоторых книг (Иов, Иоиль, псалмы) спорна, план следует распространённому мнению.</p></div>`;
-    const y=scrollY,first=!$('#page .plp');$('#page').innerHTML=h;scrollTo(0,y);
+    const y=scrollY,first=!$('.plp',pane('plans'));pane('plans').innerHTML=h;scrollTo(0,y);
     if(first&&!S.calm&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       $$('#page .plring').forEach(r=>{const to=+getComputedStyle(r).getPropertyValue('--pct')||0,sp=r.querySelector('span'),t0=performance.now();
         const st=t=>{const k=Math.min(1,(t-t0)/1100),e=1-Math.pow(1-k,3),v=to*e;r.style.setProperty('--pct',v.toFixed(1));sp.textContent=Math.round(v)+'%';if(k<1)requestAnimationFrame(st)};r.style.setProperty('--pct',0);requestAnimationFrame(st)});
@@ -224,5 +224,5 @@ const Plans=(()=>{
       if(nav)nav.insertAdjacentHTML('beforebegin',h);else R.insertAdjacentHTML('beforeend',h);return}
   }
   new MutationObserver(()=>{clearTimeout(chapterHint._t);chapterHint._t=setTimeout(chapterHint,200)}).observe($('#reader'),{childList:true});
-  return{render:()=>{render()},reset:()=>{VIEW=null},contHTML,label,state};
+  return{render:()=>{render()},reset:()=>{VIEW=null;pane('plans').innerHTML=''},contHTML,label,state};
 })();

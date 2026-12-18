@@ -5,7 +5,7 @@ const KEY='scriptorium.v1';
 let S={layout:'R',rmode:1,theme:'light',last:{book:'Gen',ch:1},sel:['ORIG','RST','BTI'],hl:{},notes:{},wnotes:{},recent:[],ts:{},sts:0,side:true,tabs:[],tab:0,qhist:[],saved:[]};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof Sync!=='undefined')Sync.changed()};
-const stamp=k=>{S.ts[k]=Date.now();save()};
+const stamp=k=>{S.ts[k]=Date.now();NOTEV++;save()};
 const touchSettings=()=>{S.sts=Date.now();save()};
 const cache=new Map();
 const PRIV=/^data\/(tr|align|nt|ins)\/(BTI|NRT|RSP|KASS|NET|NKJV)\/([^/]+)\.json$/;const FNS={},INS={};
@@ -54,7 +54,7 @@ const DCL=new Promise(r=>document.addEventListener('DOMContentLoaded',()=>r(),{o
   if(!S.lvFix){S.lastV=null;S.lvFix=1}
   const lv=S.lastV&&S.lastV.b===cur.book&&S.lastV.c===cur.ch?S.lastV.v:0;window.__restoreO=lv&&!h&&S.lastV.o!=null?S.lastV.o:null;
   bind();go(cur.book,cur.ch,h?h.v:lv);
-  Sync.init(S,{status:accStatus,applied:()=>{FIXI=null;S.last={book:cur.book,ch:cur.ch};save();applyRd();render();if(S.sec==='set')Settings.render();if(typeof NB!=='undefined')NB.applied()}});
+  Sync.init(S,{status:accStatus,applied:()=>{FIXI=null;NOTEV++;S.sel=S.sel.filter(x=>x==='ORIG'||TRS[x]);if(!S.sel.length)S.sel=['ORIG','RST'];S.last={book:cur.book,ch:cur.ch};save();applyRd();render();if(S.sec==='set')Settings.render();if(typeof NB!=='undefined')NB.applied()}});
   if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>{try{r.active&&r.active.postMessage('refresh-data')}catch(e){}},8000)).catch(()=>{});
 })();
 addEventListener('hashchange',()=>{const h=parseHash();if(h&&BOOKS.length&&(h.book!==cur.book||h.ch!==cur.ch||h.v))go(h.book,h.ch,h.v)});
@@ -161,7 +161,7 @@ async function render(scrollV){
   let stage=0;
   const show=(d,st,final)=>{
     if(t!==token||st<=stage)return;const first=!stage,y0=scrollY,same=R.dataset.bc===book+'.'+ch;stage=st;CUR=d;
-    if(R._ck!==ck){R._ck=ck;R.classList.remove('enter');void R.offsetWidth;R.classList.add('enter')}
+    if(R._ck!==ck){R._ck=ck;if(!S.calm&&R.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)R.animate([{opacity:.2,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:190,easing:'cubic-bezier(.2,.8,.2,1)'})}
     R.innerHTML=({R:viewR,A:viewA,B:viewB,D:viewD}[LY()]||viewR)(d)+navHTML();R.dataset.bc=book+'.'+ch;R._tt=Date.now();
     renderBar();initSplit();setDStrip();
     const el=scrollV?$(`[data-v="${scrollV}"]`,R):null;
@@ -184,7 +184,7 @@ async function render(scrollV){
   // 3) скрытые переводы (через сервер) — дорисовываем, когда придут
   if(hasPriv){const[T2,A2]=await Promise.all([Promise.all(P.t),Promise.all(P.a)]);show(buildChapter(book,ch,o,P.ids,T2,A2),3,true)}
   if(t!==token)return;
-  firstDone();
+  firstDone();whenQuiet(prepPanes,1200);
   setTimeout(()=>{if(t!==token)return;const i=BI[book],ids=P.ids.filter(id=>!isPriv(id));
     const adj=[];if(ch<BOOKS[i].chapters)adj.push([book,ch+1]);else if(BOOKS[i+1])adj.push([BOOKS[i+1].id,1]);
     if(ch>1)adj.push([book,ch-1]);else if(i>0)adj.push([BOOKS[i-1].id,BOOKS[i-1].chapters]);
@@ -197,7 +197,7 @@ function firstDone(){
   if(WARMED)return;WARMED=true;
   const slow=(navigator.connection&&(navigator.connection.saveData||/2g/.test(navigator.connection.effectiveType||'')));
   const cell=navigator.connection&&(navigator.connection.saveData||navigator.connection.type==='cellular');
-  const idle=(fn,ms)=>setTimeout(()=>('requestIdleCallback' in window)?requestIdleCallback(fn,{timeout:4000}):fn(),ms);
+  const idle=whenQuiet;
   idle(async()=>{const f=BOOKS[BI[cur.book]].testament==='OT'?'H':'G';
     await loadLex(f);if(slow||cell)return;
     idle(async()=>{OCC=OCC||await J('data/occ.json');idle(()=>loadLex(f==='H'?'G':'H'),4000);if(!slow&&!cell)setTimeout(warmSearch,15000)},6000);
@@ -576,8 +576,11 @@ function syncPrivate(){
   if(!ok)for(const k of [...cache.keys()])if(PRIV.test(k))cache.delete(k);
   if(ch)render();
 }
+let ACC=null;
 function accStatus(){
   syncPrivate();
+  /* вошли, вышли или открыли доступ: страница книги на полках показывает новое состояние сразу */
+  if(IDX){const a=acc01();if(ACC!==null&&ACC!==a&&PANES.lib){if(S.sec==='lib'){if($('.lrd-pg'))Lib.view();else if($('.bk-pg'))Rdr.refresh();else if(!libInner())drawPane('lib')}else if(libInner())PANES.lib.innerHTML=''}ACC=a}
   const b=$('#accBtn');if(b){b.classList.toggle('on',!!Sync.user);b.title=Sync.user?'Аккаунт: '+Sync.user.email:'Войти'}
   if(!$('#modal').hidden&&$('#sheet [data-acc]'))accSheet();
 }
@@ -626,26 +629,82 @@ function toggleTheme(){S.theme=S.theme==='light'?'sepia':S.theme==='sepia'?'dark
 function applyBody(){
   const keep=['drawer','insp-open','icol','rd-novn','listening','immersive','bkmode'].filter(c=>document.body.classList.contains(c));
   document.body.className=[`theme-${effTheme()}`,`layout-${LY()}`,isLand()?'land':'',`sec-${S.sec||'read'}`,(S.side===false||tabD())?'side-off':'',tabD()?'tabd':'',S.calm?'calm':'',S.lampOff?'lamp-off':'',...keep].filter(Boolean).join(' ');
-  syncThemeColor();if(typeof laySwUi==='function')laySwUi();
+  syncThemeColor();if(typeof laySwUi==='function')laySwUi();if(typeof TabFx!=='undefined')TabFx.tint();
 }
+/* ---------- панели разделов ----------
+   У каждого раздела своя панель внутри #page. При переходе она не строится заново, а просто показывается:
+   результаты поиска, открытая книга и место прокрутки остаются как были. Перерисовываем, только если данные изменились. */
+const PANES={},SCR={};
+function pane(s){if(!PANES[s]){const d=document.createElement('div');d.className='secp';d.dataset.pane=s;d.hidden=true;$('#page').appendChild(d);PANES[s]=d}return PANES[s]}
+let NOTEV=0;                 // растёт при каждом изменении заметок и выделений
+const PSIG={};               // по каким данным нарисована панель
+const acc01=()=>Sync.user?(Sync.user.access?2:1):0;
+const paneSig=s=>{const base=[isM(),acc01(),IDX.translations.length];
+  if(s==='lib')return JSON.stringify([base,S.tabs,(S.recent||[]).slice(0,6),S.sel,S.saved,NOTEV,Object.entries(S.bpos||{}).map(([b,p])=>b+p.c+':'+p.v),Object.entries(S.rpos||{}).map(([k,p])=>k+(p.lbl||p.pos))]);
+  if(s==='search')return JSON.stringify(base)+($('#sres .sempty')?'|'+JSON.stringify([S.qhist,S.saved]):'');
+  if(s==='notes')return JSON.stringify([base,NOTEV,primary()]);
+  return''};
+/* свежа ли панель. Поиск с результатами устаревает, только если сменились вход, переводы или ширина экрана */
+const fresh=s=>{const a=PSIG[s],b=paneSig(s);return a===b||(s==='search'&&!!a&&!b.includes('|')&&a.split('|')[0]===b)};
+/* внутри «Полок» открыта книга, рассказ или читалка (а не сами полки) */
+const libInner=()=>!!pane('lib').querySelector('.lrd-pg,.kids-pg,.bk-pg');
+function drawPane(s){
+  if(s==='set')Settings.render();
+  else if(s==='plans'){Plans.reset();Plans.render()}
+  else{if(s==='lib')LT++;Pages.render(s)}
+  PSIG[s]=paneSig(s)}
+/* номер последнего перехода внутри «Полок»: если книга загрузилась, а человек уже открыл другое, старый ответ не показываем */
+let LT=0,LIBLAB='';
+/* открыть внутреннюю страницу «Полок» (книгу, рассказ, читалку) из любого раздела, не показывая по пути сами полки */
+function enterLib(){if(S.sec!=='lib'){showSec('lib','in');pane('lib').innerHTML='<div class="pg"><div class="hint">Загружаю…</div></div>';PSIG.lib=''}return ++LT}
+/* прокрутка раздела: если он сейчас не на экране, место запоминается до возвращения */
+function secScroll(s,y){if(S.sec===s)scrollTo(0,y);else SCR[s]={y}}
+/* fromNav: true — нажали раздел в меню (вернуться туда, где были); 'in' — панель заполнит вызвавший код; иначе — раздел с начала */
 function showSec(s,fromNav){
-  if(s==='read'&&S.sec==='read'&&fromNav&&tabD()){document.body.classList.toggle('drawer');return}
-  if(s==='read'&&S.sec==='read'&&fromNav&&!isM()){S.side=!S.side;touchSettings();applyBody();return}
-  const was=S.sec,wasBk=document.body.classList.contains('bkmode');
-  /* запоминаем, где остановились в разделе, чтобы вернуться на то же место */
-  if(was&&was!==s&&!wasBk){const R=$('#reader');SCR[was]={y:scrollY,bc:was==='read'&&R?R.dataset.bc:''}}
-  if(was!==s&&was==='lib')SCR.bk=wasBk;
-  document.body.classList.remove('bkmode');if($('#miniT')&&typeof cur!=='undefined')setMini();if(typeof cur!=='undefined')topLib('');
-  S.sec=s;applyBody();$('#menu').hidden=true;if(s==='search')warmSearch();
-  const back=fromNav&&was!==s?SCR[s]:null;
-  if(s==='read'){$('#page').hidden=true;$('#reader').hidden=false;
-    if(was!=='read'){const R=$('#reader');const y=back&&back.bc&&R&&R.dataset.bc===back.bc?back.y:0;scrollTo(0,0);if(y)requestAnimationFrame(()=>scrollTo(0,y))}}
-  else{$('#reader').hidden=true;$('#page').hidden=false;if(was==='read'||isM())closeInsp();
-    if(s==='lib'&&fromNav&&SCR.bk&&typeof Rdr!=='undefined'&&Rdr.resume()){SCR.bk=false;return}
-    if(s==='set')Settings.render();else if(s==='plans'){if(was!=='plans')Plans.reset();Plans.render()}else Pages.render(s);
-    scrollTo(0,0);if(back&&back.y)requestAnimationFrame(()=>scrollTo(0,back.y))}
+  const was=S.sec,B=document.body;
+  if(s==='read'&&was==='read'&&fromNav&&tabD()){B.classList.toggle('drawer');return}
+  if(s==='read'&&was==='read'&&fromNav&&!isM()){S.side=!S.side;touchSettings();applyBody();return}
+  if(s==='read'&&was==='read')return;
+  const R=$('#reader');
+  if(was!==s){
+    SCR[was]={y:scrollY,bc:was==='read'?R.dataset.bc:''};
+    if(was==='notes'&&typeof NB!=='undefined')NB.leave();
+  }
+  const p=s==='read'?null:pane(s),alive=p&&!!p.firstElementChild;
+  /* повторное нажатие на открытый раздел: к его началу (из книги — к полкам) */
+  const keep=fromNav===true&&was!==s&&alive&&s!=='set'&&s!=='plans'&&s!=='hist';
+  S.sec=s;
+  B.classList.remove('immersive','drawer');
+  if(was!==s){
+    if(was&&was!=='read'&&PANES[was])PANES[was].hidden=true;
+    R.hidden=s!=='read';$('#page').hidden=s==='read';if(p)p.hidden=false;
+  }
+  if(s!=='read'&&!(keep&&s==='lib'&&libInner())&&fromNav!=='in'&&!(keep&&fresh(s))){
+    const again=fromNav===true&&was===s&&s==='search'; // из поиска запрос не стираем, просто поднимаемся наверх
+    if(!again)drawPane(s)}
+  const bk=s==='lib'&&!!p.querySelector('.bk-pg')&&fromNav!=='in';
+  B.classList.toggle('bkmode',bk);
+  if(s==='lib'&&!libInner())LIBLAB='';
+  applyBody();
+  $('#menu').hidden=true;if(was!==s&&(was==='read'||isM()||bk||s==='read'))closeInsp();
+  setMini();topLib(s==='lib'?LIBLAB:'');if(bk&&LIBLAB)$('#miniT').textContent=LIBLAB;
+  const sc=SCR[s],y=fromNav===true&&was!==s&&sc&&(s!=='read'||sc.bc===R.dataset.bc)&&(s==='read'||keep)?sc.y:0;
+  scrollTo(0,y);
+  if(typeof TabFx!=='undefined')TabFx.go(s,was);
+  if(s==='search')whenQuiet(warmSearch,900);
 }
-const SCR={};
+/* тихая подготовка: пока человек читает, рисуем соседние разделы заранее, чтобы первое нажатие было мгновенным */
+function prepPanes(){
+  if(S.sec!=='read')return;
+  for(const s of ['lib','search','notes']){if(s==='lib'&&libInner())continue;
+    if(PANES[s]&&PANES[s].firstElementChild&&(s!=='lib'||fresh(s)))continue;
+    drawPane(s);whenQuiet(prepPanes,400);return}
+}
+/* выполнить, когда экран не трогают: тяжёлая фоновая работа не должна мешать касаниям и прокрутке */
+let LASTACT=0;
+['touchstart','touchmove','pointerdown','wheel','scroll','keydown'].forEach(t=>addEventListener(t,()=>{LASTACT=performance.now()},{passive:true,capture:true}));
+function whenQuiet(fn,ms){const go1=()=>{if(performance.now()-LASTACT<700){setTimeout(go1,300);return}
+  'requestIdleCallback' in window?requestIdleCallback(()=>fn(),{timeout:2500}):fn()};setTimeout(go1,ms||0)}
 /* подпись вверху при чтении: глава и перевод */
 function trLbl(){const p=typeof primary==='function'?primary():null,t=p&&TRS[p];if(!t)return'';return t.lang==='ru'?t.name.split(' ')[0]:p}
 function setMini(){const m=$('#miniT');if(!m||typeof cur==='undefined')return;const l=trLbl();m.innerHTML=esc(`${bookRu(cur.book)} ${cur.ch}`)+(l?` <small class="mtr">· ${esc(l)}</small>`:'');setDStrip()}
@@ -654,7 +713,7 @@ function setDStrip(){const d=$('#dsT');if(!d||typeof cur==='undefined')return;co
   const one=LY()==='R';const names=(one?tr.slice(0,1):tr).map((id,i)=>i===0?TRS[id].name.replace(/ \(.*\)/,''):shortName(id));if(!one&&S.sel.includes('ORIG'))names.push(BOOKS[BI[cur.book]].testament==='OT'?'Иврит':'Греческий');
   d.innerHTML=`<b>${esc(bookRu(cur.book))} ${cur.ch}</b>`+(names.length?`<span>${names.map(esc).join(' · ')}</span>`:'');updDStrip()}
 function updDStrip(){const h=$('#reader .ch-head,#reader .rhead2');const on=S.sec==='read'&&scrollY>20&&!document.body.classList.contains('bkmode')&&!!h&&h.offsetHeight>0&&h.getBoundingClientRect().bottom<(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top'))||60);document.body.classList.toggle('ds-on',on)}
-addEventListener('scroll',()=>{if(S.sec==='read')updDStrip()},{passive:true});
+{let q=0;addEventListener('scroll',()=>{if(q||S.sec!=='read'||isM())return;q=requestAnimationFrame(()=>{q=0;updDStrip()})},{passive:true})}
 document.addEventListener('click',e=>{if(e.target.closest('#dsT'))scrollTo({top:0,behavior:'smooth'})});
 function renderTabs(){
   const el=$('#tabs');if(!el)return;
@@ -662,7 +721,8 @@ function renderTabs(){
     (S.tabs.length<8?`<button class="tab add" data-tabadd title="Новая вкладка" aria-label="Новая вкладка">+</button>`:'');
 }
 function closeTab(i){
-  if(S.tabs.length<2)return;S.tabs.splice(i,1);if(i<S.tab||S.tab>=S.tabs.length)S.tab=Math.max(0,S.tab-1);
+  if(S.tabs.length<2)return;const act=i===S.tab;S.tabs.splice(i,1);if(i<S.tab||S.tab>=S.tabs.length)S.tab=Math.max(0,S.tab-1);
+  if(!act){save();renderTabs();return} // закрыли не текущую вкладку — остаёмся, где были
   const r=S.tabs[S.tab];go(r.book,r.ch);
 }
 let SG=[],SGi=0;
@@ -683,8 +743,14 @@ function omniRun(x){
 }
 function bind(){
   $('#bookBtn').onclick=()=>{if(document.body.classList.contains('bkmode'))return Rdr.toc();if(isTab()&&!isM()&&S.sec==='read'){if(tabD())document.body.classList.toggle('drawer');else{S.side=!S.side;touchSettings();applyBody()}return}if(S.sec==='lib'&&$('.lrd-pg')){const s=S.lib||{};return Rdr.openLib(s.w,s.p?s.p+'|'+(s.c||''):'')}bookSheet()};$('#mini').onclick=()=>document.body.classList.contains('bkmode')?Rdr.toc():bookSheet();$('#setBtn').onclick=()=>showSec('set');$('#aaBtn').onclick=()=>readSheet();$('#mMore').onclick=moreSheet;$('#accBtn').onclick=accSheet;
-  $('#mSearch').onclick=()=>{showSec('search');setTimeout(()=>{const i=$('#qInp');if(i)i.focus()},50)};
+  $('#mSearch').onclick=()=>{showSec('search',true);setTimeout(()=>{const i=$('#qInp');if(i)i.focus()},50)};
   $('#inspClose').onclick=closeInsp;placeholder();
+  /* нижняя панель отвечает на само касание, не дожидаясь, пока палец поднимут. Если касание оказалось системным жестом
+     (смахивание «домой»), браузер присылает pointercancel — тогда возвращаем прежний раздел */
+  {const T=$('#tabbar');let dt=0,prev='';
+    T.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||!e.isPrimary)return;const b=e.target.closest('[data-sec]');if(!b)return;dt=performance.now();prev=S.sec;showSec(b.dataset.sec,true)});
+    T.addEventListener('pointercancel',()=>{if(performance.now()-dt<600&&prev&&prev!==S.sec)showSec(prev,true)});
+    T.addEventListener('click',e=>{if(e.target.closest('[data-sec]')&&performance.now()-dt<1500){e.stopPropagation();e.preventDefault()}},true)}
   const ji=$('#jumpInp');
   ji.addEventListener('input',omniSugg);ji.addEventListener('focus',()=>{omniSugg();warmSearch()});
   ji.addEventListener('keydown',e=>{
@@ -693,7 +759,7 @@ function bind(){
     if(e.key==='Escape'){hideSugg();ji.blur()}
   });
   $('#sugg').addEventListener('mousedown',e=>{const b=e.target.closest('[data-sg]');if(b){e.preventDefault();omniRun(SG[+b.dataset.sg])}});
-  MQ.addEventListener('change',()=>{closeInsp();render();if(S.sec==='set')Settings.render();else if(S.sec==='plans')Plans.render();else if(S.sec!=='read')Pages.render(S.sec)});
+  MQ.addEventListener('change',()=>{closeInsp();render();if(S.sec==='set')Settings.render();else if(S.sec==='plans')Plans.render();else if(S.sec!=='read'&&!(S.sec==='lib'&&libInner()))drawPane(S.sec)});
   let tx=null;$('#reader').addEventListener('touchstart',e=>{const p=e.touches[0];tx=e.touches.length===1?{x:p.clientX,y:p.clientY}:null},{passive:true});
   $('#reader').addEventListener('touchend',e=>{if(!tx)return;const p=e.changedTouches[0],dx=p.clientX-tx.x,dy=p.clientY-tx.y;tx=null;if(Math.abs(dx)>90&&Math.abs(dy)<45&&!getSelection().toString())step(dx<0?1:-1)},{passive:true});
   $('#modal').onclick=e=>{
@@ -705,7 +771,7 @@ function bind(){
     const m=e.target.closest('[data-m]');if(m){const a=m.dataset.m;if(a==='texts')textsSheet();if(a==='view')readSheet();if(a==='data')dataSheet();if(a==='acc')accSheet();if(a==='hist'){closeModal();showSec('hist')}if(a==='theme')themeSheet();if(a==='settings'||a==='more'){closeModal();showSec('set')}if(a==='plans'){closeModal();showSec('plans')}return}
     if(/^acc(In|Up|Out|Sync|Forgot|Send|Reset|Redeem|NewCode)$/.test(e.target.id)){accAct(e.target.id);return}
     const rv=e.target.closest('[data-revoke]');if(rv){Sync.admin('revoke',{code:rv.dataset.revoke}).then(loadCodes);return}
-    if(e.target.id==='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({hl:S.hl,notes:S.notes,wnotes:S.wnotes,nb:S.nb||{}},null,1)],{type:'application/json'}));a.download='adfontes-notes.json';a.click()}
+    if(e.target.id==='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({hl:S.hl,notes:S.notes,wnotes:S.wnotes,fix:S.fix||{},nb:S.nb||{}},null,1)],{type:'application/json'}));a.download='adfontes-notes.json';a.click()}
   };
   $('#modal').onchange=e=>{
     const t=e.target.dataset&&e.target.dataset.t;
@@ -716,7 +782,7 @@ function bind(){
   addEventListener('keydown',e=>{
     const typing=/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'');
     if(e.key==='Escape'){closeModal();$('#menu').hidden=true;closeInsp();document.body.classList.remove('drawer')}
-    if(((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')||(e.key==='/'&&!typing)){e.preventDefault();if(isM()){showSec('search');setTimeout(()=>$('#qInp')&&$('#qInp').focus(),50)}else $('#jumpInp').focus()}
+    if(((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')||(e.key==='/'&&!typing)){e.preventDefault();if(isM()){showSec('search',true);setTimeout(()=>$('#qInp')&&$('#qInp').focus(),50)}else $('#jumpInp').focus()}
     if(e.altKey&&e.key==='ArrowRight')step(1);if(e.altKey&&e.key==='ArrowLeft')step(-1)});
 }
 
@@ -755,7 +821,9 @@ const Sheet=(()=>{
 /* запрет зума на iOS Safari (user-scalable=no он игнорирует) */
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
 document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
-let _lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-_lt<350&&!(e.target.closest&&e.target.closest('input,textarea,select')))e.preventDefault();_lt=n},{passive:false});
+/* двойное касание по пустому месту не увеличивает страницу. Кнопки, слова и поля не трогаем: раньше эта защита съедала быстрые нажатия */
+let _lt=0,_lx=0,_ly=0;document.addEventListener('touchend',e=>{const n=Date.now(),p=e.changedTouches[0],near=Math.hypot(p.clientX-_lx,p.clientY-_ly)<30;
+  if(n-_lt<350&&near&&!(e.target.closest&&e.target.closest('button,a,input,textarea,select,label,summary,[contenteditable],[role=button],.w,.tw,.tw0,.vn,.fn')))e.preventDefault();_lt=n;_lx=p.clientX;_ly=p.clientY},{passive:false});
 
 /* окно выбора книги: потянуть за ручку вверх, чтобы закрыть */
 (function(){let y0=null,dy=0;const sh=()=>$('#sheet');
@@ -781,10 +849,11 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 })();
 /* верхняя кнопка книги: в библиотеке и читалке показывает читаемое сочинение */
 function topLib(label){const b=$('#bookBtn'),l=$('#bookLabel');if(!b||!l)return;
+  if(label){LIBLAB=label;if(S.sec!=='lib')return}
   if(label){l.textContent=label;b.className='pill only-m lib'}else{l.textContent=`${bookRu(cur.book)} ${cur.ch}`;b.className='pill only-m '+gcls()}}
 
 /* переход из Библии в книгу библиотеки (Дан 13–14 → «Апокрифы») */
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-libgo]');if(!b)return;const [w,p,c]=b.dataset.libgo.split('|');showSec('lib');Lib.open(w,p,c)});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-libgo]');if(!b)return;const [w,p,c]=b.dataset.libgo.split('|');Lib.open(w,p,c)});
 
 /* нажатое слово подсвечивается, пока открыта его карточка */
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.w,.tw,.tw0');if(!t||t.closest('#inspector,#sheet,#pop'))return;

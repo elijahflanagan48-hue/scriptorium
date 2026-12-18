@@ -68,8 +68,8 @@ const Speech=(()=>{
     else{phrase=isH?keepNiqqud(text):stripGrc(text);lang=isH?'he':'el'}
     const v=pick(lang);
     if(!v&&mode!=='tr')why=`На этом устройстве нет голоса для ${isH?'иврита':'греческого'}. iPhone/iPad: Настройки → Универсальный доступ → Устно → Голоса → ${isH?'Иврит (Carmit)':'Греческий (Melina)'}. Пока можно нажать «Как читается».`;
-    if(!v&&mode!=='tr')return{ok:false,why};
-    const u=new SpeechSynthesisUtterance(phrase);if(v){u.voice=v;u.lang=v.lang}else u.lang='ru-RU';u.rate=mode==='tr'?.75:.8;
+    if(!v&&mode!=='tr'&&VS.length)return{ok:false,why};
+    const u=new SpeechSynthesisUtterance(phrase);if(v){u.voice=v;u.lang=v.lang}else u.lang=mode==='tr'?'ru-RU':isH?'he-IL':'el-GR';u.rate=mode==='tr'?.75:.8;
     try{speechSynthesis.resume()}catch(e){}speechSynthesis.speak(u);return{ok:true};
   }
   return{tr,say};

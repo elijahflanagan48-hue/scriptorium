@@ -3,7 +3,7 @@
    Тексты лежат в data/lib/<сочинение>/…; закрытые (access:"account") отдаёт сервер после входа.
    Септуагинта сопоставлена с еврейской нумерацией (data/lib/xref/lxx_heb.json). */
 const Lib=(()=>{
-  const P=()=>$('#page');
+  const P=()=>pane('lib');
   const mans={},dc=new Map();let QS='',XR=null,LIM=120,CHS=[],LAST=false,HIT=null;
   const ST=()=>S.lib||(S.lib={});
   const man=async id=>mans[id]||(mans[id]=await J(`data/lib/${id}/work.json`));
@@ -72,22 +72,22 @@ const Lib=(()=>{
 
   /* ---------- вход и навигация ---------- */
   async function open(id,pid,c,hit){
-    const w=await man(id);if(!w){P().innerHTML='<div class="pg"><p class="hint">Не удалось открыть сочинение.</p></div>';return}
+    const t0=enterLib(),w=await man(id);if(t0!==LT)return;if(!w){P().innerHTML='<div class="pg"><p class="hint">Не удалось открыть сочинение.</p></div>';return}
     const s=ST();
     if(!pid&&s.w===id){pid=s.p;c=s.c}
     if(!pid||!w.parts.some(p=>p.id===pid)){pid=w.parts[0].id;c=null}
     s.w=id;s.p=pid;s.c=c==null?'':String(c);LIM=120;if(hit){HIT=hit;LIM=400}save();
     if(id==='lxx'&&!XR)XR=await J('data/lib/xref/lxx_heb.json');
-    if(S.sec!=='lib')showSec('lib');
-    view();
+    if(t0!==LT)return;view();
   }
   async function view(){
-    const s=ST(),w=await man(s.w);if(!w)return;
+    const t0=++LT,s=ST(),w=await man(s.w);if(!w||t0!==LT)return;
     const ts=chosen(w).map(i=>w.texts.find(t=>t.tid===i));
     const box=P();
-    box.innerHTML=`<div class="pg lrd-pg"><div class="lhd"><button class="mini" data-lb="back">‹ Полки</button><h1>${esc(w.title_ru)}</h1></div><div class="hint">Загружаю…</div></div>`;
+    /* «Загружаю…» — только если текст и правда не готов: иначе при листании глав страница мигает */
+    const wait=setTimeout(()=>{if(t0===LT)box.innerHTML=`<div class="pg lrd-pg"><div class="lhd"><button class="mini" data-lb="back">‹ Полки</button><h1>${esc(w.title_ru)}</h1></div><div class="hint">Загружаю…</div></div>`},$('.lrd-pg',box)?220:0);
     const ds=await Promise.all(ts.map(t=>t.parts.includes(s.p)?textOf(w,t,s.p):null));
-    if(ST().w!==w.id||ST().p!==s.p)return;
+    clearTimeout(wait);if(t0!==LT)return;
     const locked=ts.some((t,i)=>t.access==='account'&&ds[i]&&ds[i].locked);
     const chs=[...new Set(ds.flatMap(d=>d&&!d.locked?Object.keys(d):[]))].sort(cmp);CHS=chs;
     if(LAST){LAST=false;if(chs.length)s.c=chs[chs.length-1]}
@@ -121,9 +121,9 @@ const Lib=(()=>{
       return `<div class="lv${r.ap?' ap':''}${HIT&&HIT.k===r.k&&HIT.c===c?' hit':''}" id="lv-${esc(r.k)}"><span class="ln">${r.ap?'≈':''}${esc(disp(w,c,r.k))}</span><div class="ll">${lines}${x}</div></div>`}).join('')+`</article>`;
     if(rows.length>LIM)h+=`<button class="more wide" data-lmore>Показать ещё (${rows.length-LIM})</button>`;
     h+=`<div class="lsrc">${ts.map(t=>`<div><b>${esc(lbl(t))}</b>: ${esc(t.name)}. ${esc(t.license)}.</div>`).join('')}</div></div>`;
-    box.innerHTML=h;
+    box.innerHTML=h;if(S.sec==='lib')document.body.classList.remove('bkmode');
     {const pt=(part.title_ru||w.title_ru);topLib(`${pt.length>26?pt.slice(0,25)+'…':pt}${multi&&c!=='0'?' · '+c:''}`)}
-    if(HIT){const el=document.getElementById('lv-'+HIT.k);HIT=null;if(el)el.scrollIntoView({block:'center'})}
+    if(HIT){const el=document.getElementById('lv-'+HIT.k);HIT=null;if(el&&S.sec==='lib')el.scrollIntoView({block:'center'})}
   }
   async function step(d){
     const s=ST(),w=await man(s.w),i=CHS.indexOf(s.c),n=i+d;
@@ -157,7 +157,7 @@ const Lib=(()=>{
   }
   /* из Библии — к тому же месту Септуагинты */
   async function openHeb(b,c){
-    const w=await man('lxx');if(!w)return;XR=XR||await J('data/lib/xref/lxx_heb.json');
+    const t0=enterLib(),w=await man('lxx');if(!w)return;XR=XR||await J('data/lib/xref/lxx_heb.json');if(t0!==LT)return;
     const inv={Song:'Cant',Eccl:'Qoh',Josh:'JoshB',Judg:'JudgB'};let pid=inv[b]||b,off=0;
     if(b==='Ezra')pid='2Esdr';if(b==='Neh'){pid='2Esdr';off=10}
     if(!w.parts.some(p=>p.id===pid)){open('lxx');return}
@@ -169,7 +169,7 @@ const Lib=(()=>{
 
   /* ---------- клики ---------- */
   document.addEventListener('click',e=>{
-    const t=e.target,pg=t.closest('#page');if(!pg||!$('.lrd-pg',pg))return;
+    const t=e.target,pg=t.closest('.secp');if(!pg||!$('.lrd-pg',pg))return;
     if(t.closest('[data-lb]')){showSec('lib');return}
     const st=t.closest('[data-lstep]');if(st){step(+st.dataset.lstep);return}
     const bb=t.closest('[data-bible]');if(bb){const[x,c,v]=bb.dataset.bible.split('.');go(x,+c,+v);return}
@@ -179,7 +179,7 @@ const Lib=(()=>{
     const lg=t.closest('[data-lgo]');if(lg){const[pid,c,k]=lg.dataset.lgo.split('|');HIT={k,c};ST().p=pid;ST().c=c;save();LIM=Math.max(LIM,400);view();return}
     if(t.closest('[data-lmore]')){LIM+=150;view();return}
     const ln=t.closest('.lv .ln');if(ln&&typeof NB!=='undefined'){const s=ST(),k=ln.closest('.lv').id.replace(/^lv-/,'');man(s.w).then(w=>NB.pick({k:'l',w:s.w,p:s.p,c:s.c,v:k,l:`${w?w.title_ru:s.w} · ${((w&&w.parts.find(p=>p.id===s.p))||{}).title_ru||s.p} · ${disp(w,s.c,k)}`}));return}
-    if(t.closest('[data-lacct]')){moreSheet();return}
+    if(t.closest('[data-lacct]')){accSheet();return}
     const w=t.closest('.lrd .w[data-s]');if(w){inspect([w.dataset.f,w.dataset.s,''],w.dataset.s[0]==='H',null,null)}
   });
   document.addEventListener('submit',e=>{if(e.target.id==='lsf'){e.preventDefault();searchWork($('#lq').value)}});

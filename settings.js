@@ -27,7 +27,7 @@ const Settings=(()=>{
     const B=Offline.busy,trs=(IDX&&IDX.translations)||[],done=[...trs.map(t=>t.id),'orig'].filter(id=>Offline.status(id)).length;
     const line=(id,name,sub)=>{const on=Offline.status(id),me=B&&B.id===id;
       const q=Offline.queued(id);
-      return `<div class="soff-r"><div class="srl"><b>${esc(name)}</b><small>${me?`скачивается… ${Math.round(100*B.done/Math.max(1,B.total))}%`:q?'в очереди':(on?'на устройстве · '+on:esc(sub||''))}</small></div><div class="src">${me?'<span class="hint">…</span>':q?`<button class="sbtn" data-sact="off-del:${id}">Убрать</button>`:on?`<button class="sbtn" data-sact="off-del:${id}">Удалить</button>`:`<button class="sbtn pri" data-sact="off-get:${id}">Скачать</button>`}</div></div>`};
+      return `<div class="soff-r"><div class="srl"><b>${esc(name)}</b><small>${me?`скачивается… ${Math.round(100*B.done/Math.max(1,B.total))}%`:q?'в очереди':(on?'на устройстве · '+on:Offline.failed(id)?'не всё скачалось, проверьте интернет и нажмите ещё раз':esc(sub||''))}</small></div><div class="src">${me?'<span class="hint">…</span>':q?`<button class="sbtn" data-sact="off-del:${id}">Убрать</button>`:on?`<button class="sbtn" data-sact="off-del:${id}">Удалить</button>`:`<button class="sbtn pri" data-sact="off-get:${id}">Скачать</button>`}</div></div>`};
     const grp=(n,l)=>l.length?`<h5 class="tgh">${n}</h5>`+l.map(t=>line(t.id,t.name,t.license)).join(''):'';
     return row('Библия без интернета',done?`на устройстве: ${done}`:'скачайте нужные переводы, чтобы читать без сети',`<button class="sbtn" data-sact="off-toggle">${offOpen?'Скрыть список':'Выбрать'}</button>`)+
       (offOpen?`<div class="soff">`+grp('Русские переводы',trs.filter(t=>t.lang==='ru'))+grp('Английские переводы',trs.filter(t=>t.lang!=='ru'))+`<h5 class="tgh">Оригинал</h5>`+line('orig','Иврит и греческий с морфологией и словарём','около 20 МБ')+`</div>`:'')}
@@ -86,7 +86,7 @@ const Settings=(()=>{
       card(row('Обновления','приложение обновляется само: при возвращении после перерыва или по кнопке во всплывающей плашке',`<button class="sbtn" data-sact="upd">${updMsg||'Проверить'}</button>`)));
     return h+'</div></div></div>';
   }
-  function render(){const y=scrollY;$('#page').innerHTML=html();if(S.sec==='set')scrollTo(0,y);spy()}
+  function render(){const y=scrollY;pane('set').innerHTML=html();if(S.sec==='set'&&!pane('set').hidden)scrollTo(0,y);spy()}
   const re=()=>{touchSettings();if(S.sec==='set')render()};
   const rdSet=(k,v)=>{S.rd=Object.assign(rd(),{[k]:v});applyRd();if(k==='flow'||k==='vn')window.render&&window.render();re()};
 
@@ -106,7 +106,7 @@ const Settings=(()=>{
     const g=e.target.closest('[data-tog]');
     if(g){const k=g.dataset.tog;
       if(k.startsWith('rd.'))return rdSet(k.slice(3),!rd()[k.slice(3)]);
-      if(k.startsWith('tr.')){const id=k.slice(3);if(S.sel.includes(id)){if(S.sel.length>1)S.sel=S.sel.filter(x=>x!==id)}else S.sel.push(id);re();return}
+      if(k.startsWith('tr.')){const id=k.slice(3);if(S.sel.includes(id)){if(S.sel.length>1)S.sel=S.sel.filter(x=>x!==id)}else S.sel.push(id);window.render();re();return}
       if(k==='lamp'){S.lampOff=!S.lampOff;applyBody();re();return}
       if(k==='side'){S.side=S.side===false;applyBody();re();return}
       if(k==='imm'){S.noImm=!S.noImm;re();return}
@@ -124,15 +124,15 @@ const Settings=(()=>{
       if(k.startsWith('off-get:')){Offline.start(k.slice(8));render();return}
       if(k.startsWith('off-del:')){Offline.drop(k.slice(8)).then(render);return}
       if(k==='qhist'){S.qhist=[];save();render()}
-      if(k==='recent'){S.recent=[];save();render()}
+      if(k==='recent'){S.recent=[];touchSettings();render()}
       if(k==='resetrd'){S.rd={};applyRd();window.render&&window.render();re()}}
   });
   document.addEventListener('change',e=>{
     if(S.sec!=='set')return;
     if(e.target.matches('[data-kidsed]')){Kids.setEd(e.target.value);re();return}
-    if(e.target.matches('[data-prim]')){const id=e.target.value;S.sel=S.sel.filter(x=>x!==id);const i=S.sel.findIndex(x=>x!=='ORIG');S.sel.splice(i<0?S.sel.length:i,0,id);re();return}
+    if(e.target.matches('[data-prim]')){const id=e.target.value;S.sel=S.sel.filter(x=>x!==id);const i=S.sel.findIndex(x=>x!=='ORIG');S.sel.splice(i<0?S.sel.length:i,0,id);window.render();re();return}
     if(e.target.matches('[data-simport]')){const f=e.target.files[0];if(!f)return;f.text().then(x=>{const j=JSON.parse(x),now=Date.now();Object.assign(S.hl,j.hl||{});Object.assign(S.notes,j.notes||{});S.wnotes=Object.assign(S.wnotes||{},j.wnotes||{});S.nb=Object.assign(S.nb||{},j.nb||{});Object.keys(j.nb||{}).forEach(k=>S.ts['b:'+k]=now);
-      Object.keys(j.hl||{}).forEach(k=>S.ts['h:'+k]=now);Object.keys(j.notes||{}).forEach(k=>S.ts['n:'+k]=now);Object.keys(j.wnotes||{}).forEach(k=>S.ts['w:'+k]=now);save();render()}).catch(()=>alert('Не удалось прочитать файл'))}
+      Object.keys(j.hl||{}).forEach(k=>S.ts['h:'+k]=now);Object.keys(j.notes||{}).forEach(k=>S.ts['n:'+k]=now);Object.keys(j.wnotes||{}).forEach(k=>S.ts['w:'+k]=now);if(j.fix){S.fix=Object.assign(S.fix||{},j.fix);Object.keys(j.fix).forEach(k=>S.ts['f:'+k]=now);FIXI=null}NOTEV++;save();window.render();render()}).catch(()=>alert('Не удалось прочитать файл'))}
   });
   /* подсветка текущей группы в навигации */
   function spy(){const nav=$('.snav');if(!nav)return;let cur='text';for(const [id] of GR){const el=$('#set-'+id);if(el&&el.getBoundingClientRect().top<(isM()?150:120))cur=id}
