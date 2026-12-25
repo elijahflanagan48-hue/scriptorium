@@ -86,7 +86,8 @@ const Settings=(()=>{
       card(row('Обновления','приложение обновляется само: при возвращении после перерыва или по кнопке во всплывающей плашке',`<button class="sbtn" data-sact="upd">${updMsg||'Проверить'}</button>`)));
     return h+'</div></div></div>';
   }
-  function render(){const y=scrollY;pane('set').innerHTML=html();if(S.sec==='set'&&!pane('set').hidden)scrollTo(0,y);spy()}
+  function render(){const y=scrollY;const p=pane('set');if(p.firstElementChild)patchHtml(p,html());else p.innerHTML=html();if(S.sec==='set'&&!p.hidden&&Math.abs(scrollY-y)>1)scrollTo(0,y);spyQ()}
+  let sq=0;const spyQ=()=>{if(!sq)sq=requestAnimationFrame(()=>{sq=0;if(S.sec==='set')spy()})};
   const re=()=>{touchSettings();if(S.sec==='set')render()};
   const rdSet=(k,v)=>{S.rd=Object.assign(rd(),{[k]:v});applyRd();if(k==='flow'||k==='vn')window.render&&window.render();re()};
 
@@ -138,6 +139,6 @@ const Settings=(()=>{
   function spy(){const nav=$('.snav');if(!nav)return;let cur='text';for(const [id] of GR){const el=$('#set-'+id);if(el&&el.getBoundingClientRect().top<(isM()?150:120))cur=id}
     $$('.snav a').forEach(x=>x.classList.toggle('on',x.dataset.sjump===cur));
     if(isM()){const on=$('.snav a.on');if(on&&nav.scrollWidth>nav.clientWidth){const l=on.offsetLeft-nav.clientWidth/2+on.offsetWidth/2;if(Math.abs(nav.scrollLeft-l)>40)nav.scrollTo({left:l,behavior:'smooth'})}}}
-  addEventListener('scroll',()=>{if(S.sec==='set')spy()},{passive:true});
+  addEventListener('scroll',()=>{if(S.sec==='set')spyQ()},{passive:true});
   return{render};
 })();

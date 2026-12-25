@@ -111,7 +111,7 @@ const Streak=(()=>{
       <h5>Вехи</h5><div class="smed">${MS.map(([d,nm])=>medal(bst>=d,d,nm,plural(d,'день','дня','дней')+' подряд')).join('')}${[[10,'Десять часов'],[50,'Пятьдесят часов'],[100,'Сто часов']].map(([h,nm])=>medal(tot>=h*60,h+' ч',nm,`${hm(Math.min(tot,h*60))} из ${h} ч`)).join('')}${medal(totalDays>=40,totalDays,'Сорок дней',`${Math.min(totalDays,40)} из 40 дней с целью`)}</div>
       <h5>Анимация праздника</h5><div class="sanim">${ANIMS.map(([k,v,s])=>`<button data-sanim="${k}" class="${(S.anim||'lamp')===k?'on':''}"><b>${v}</b><small>${s}</small><span data-sprev="${k}">▶ Показать</span></button>`).join('')}</div>
     </div>`;
-    if(keep&&!$('#modal').hidden&&$('#sheet .stk')){const sc=$('#sheet').scrollTop;$('#sheet').innerHTML=html;$('#sheet').scrollTop=sc}else openModal(html);
+    if(keep&&!$('#modal').hidden&&$('#sheet .stk'))patchHtml($('#sheet'),html);else openModal(html);
   }
   document.addEventListener('click',e=>{
     if(e.target.closest('#lampBtn')){sheet();return}

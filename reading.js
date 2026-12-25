@@ -53,7 +53,7 @@ function readSheet(keep){
     (Sync.user&&Sync.user.access?`<div class="rseg" style="margin-top:8px"><button data-rk="ins" data-rv="${r.ins===false?1:0}" class="${r.ins===false?'':'on'}">Вставки Кулакова: ${r.ins===false?'скрыты':'показаны'}</button></div><p class="hint">Введения к книгам и подзаголовки — при чтении перевода Кулакова.</p>`:'')+
     `<h5>Раскладка</h5><div class="mlist">`+Object.entries(LAYN).map(([l,n])=>{const wide=isM()&&(l==='B'||l==='D'),off=wide&&!isLand();return `<button data-lay="${l}" class="${S.layout===l?'on':''}${off?' landonly':''}">${n}<small>${LAYD[l]}${wide?(off?' · <b>поверните телефон</b>':' · только боком'):''}</small></button>`}).join('')+`</div>`+(isM()&&!isLand()&&(S.layout==='B'||S.layout==='D')?`<p class="hint">«${LAYN[S.layout]}» включится, когда вы повернёте телефон горизонтально. Сейчас показана «Книга».</p>`:'')+
     `<div class="mlist" style="margin-top:14px"><button data-m="settings">Все настройки</button></div>`;
-  if(keep&&!$('#modal').hidden&&$('#sheet .rprev')){const sc=$('#sheet').scrollTop;$('#sheet').innerHTML=html;$('#sheet').scrollTop=sc}else openModal(html);
+  if(keep&&!$('#modal').hidden&&$('#sheet .rprev'))patchHtml($('#sheet'),html);else openModal(html);
 }
 const LAYD={R:'один перевод, спокойное чтение',A:'перевод и оригинал рядом',B:'колонки для сравнения',D:'текст с полями для заметок'};
 

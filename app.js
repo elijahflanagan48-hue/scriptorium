@@ -567,6 +567,24 @@ function applyHl(ref){
 }
 
 /* ---------- modals & controls ---------- */
+/* обновить содержимое на месте: меняем только то, что изменилось. Переключатели плавно едут, а нажатая кнопка не исчезает из-под пальца */
+function patchHtml(el,html){const t=document.createElement('template');t.innerHTML=html;patchKids(el,t.content)}
+function patchKids(a,b){
+  const B=[...b.childNodes];let x=a.firstChild;
+  for(const y of B){
+    if(!x){a.appendChild(y);continue}
+    const nx=x.nextSibling;
+    if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName||(x.id||'')!==(y.id||'')){a.replaceChild(y,x);x=nx;continue}
+    if(x.nodeType!==1){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;x=nx;continue}
+    if(!x.isEqualNode(y)){
+      for(const t of [...x.attributes])if(!y.hasAttribute(t.name))x.removeAttribute(t.name);
+      for(const t of y.attributes)if(x.getAttribute(t.name)!==t.value)x.setAttribute(t.name,t.value);
+      patchKids(x,y)}
+    if(x.nodeName==='INPUT'&&x!==document.activeElement){if(x.type==='checkbox'||x.type==='radio')x.checked=y.checked;else if(x.type!=='file'&&x.value!==y.value)x.value=y.value}
+    else if(x.nodeName==='SELECT'&&x.value!==y.value)x.value=y.value;
+    x=nx}
+  while(x){const nx=x.nextSibling;x.remove();x=nx}
+}
 function openModal(html,o){const m=$('#modal'),drop=!!(o&&o.drop)&&isM();
   m.classList.toggle('drop',drop);
   $('#sheet').style.transform='';$('#sheet').innerHTML=html+(drop?'<div class="dgrab" id="dgrab" role="button" aria-label="Закрыть"><i></i></div>':'');$('#sheet').scrollTop=0;
@@ -580,7 +598,7 @@ function openModal(html,o){const m=$('#modal'),drop=!!(o&&o.drop)&&isM();
     setTimeout(()=>{upd();try{e.target.scrollIntoView({block:'center',behavior:'smooth'})}catch(x){}},320)});
   document.addEventListener('focusout',e=>{if(!isF(e.target))return;setTimeout(()=>{const el=m();if(el&&!(document.activeElement&&isF(document.activeElement))){window.__kbT=Date.now();el.classList.remove('kb')}},150)});
 })();
-const closeModal=()=>{const m=$('#modal');if(m.hidden)return;m.classList.remove('show');unlockScroll('modal');clearTimeout(m._t);m._t=setTimeout(()=>{if(!m.classList.contains('show'))m.hidden=true},m.classList.contains('drop')?380:230)};
+const closeModal=()=>{const m=$('#modal');if(m.hidden)return;m.classList.remove('show');unlockScroll('modal');clearTimeout(m._t);m._t=setTimeout(()=>{if(!m.classList.contains('show'))m.hidden=true},340)};
 function bookSheet(sel){
   if(sel){const b=BOOKS[BI[sel]];const g=genreOf(b.id),nc=b.chapters,w=nc%10===1&&nc%100!==11?'глава':[2,3,4].includes(nc%10)&&![12,13,14].includes(nc%100)?'главы':'глав';
     openModal(`<div class="bkhd g-${g}"><button id="back" class="bkback" aria-label="Все книги"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg>Книги</button><div class="bkttl"><h3>${esc(b.ru)}</h3><small><i class="gdot"></i>${b.testament==='OT'?'Ветхий Завет':'Новый Завет'} · ${esc(GEN[g])} · ${nc} ${w}</small></div></div><div class="nums g-${g}">`+Array.from({length:b.chapters},(_,i)=>`<button data-go="${b.id}.${i+1}" class="${cur.book===b.id&&cur.ch===i+1?'on':''}">${i+1}</button>`).join('')+'</div>',{drop:1});return}
@@ -742,7 +760,7 @@ function prepPanes(){
 /* выполнить, когда экран не трогают: тяжёлая фоновая работа не должна мешать касаниям и прокрутке */
 let LASTACT=0;
 ['touchstart','touchmove','pointerdown','wheel','scroll','keydown'].forEach(t=>addEventListener(t,()=>{LASTACT=performance.now()},{passive:true,capture:true}));
-function whenQuiet(fn,ms){const go1=()=>{if(performance.now()-LASTACT<700){setTimeout(go1,300);return}
+function whenQuiet(fn,ms){const go1=()=>{if(performance.now()-LASTACT<1200){setTimeout(go1,300);return}
   'requestIdleCallback' in window?requestIdleCallback(()=>fn(),{timeout:2500}):fn()};setTimeout(go1,ms||0)}
 /* подпись вверху при чтении: глава и перевод */
 function trLbl(){const p=typeof primary==='function'?primary():null,t=p&&TRS[p];if(!t)return'';return t.lang==='ru'?t.name.split(' ')[0]:p}
@@ -837,7 +855,7 @@ const Sheet=(()=>{
     if(s==='half'&&half()<24)s='full';st=s;e.classList.toggle('full',s==='full');e.style.transition=v?`transform ${Math.max(.16,Math.min(.34,.34-Math.abs(v)*.05))}s cubic-bezier(.2,.9,.25,1)`:'';e.style.transform=`translateY(${off(s)}px)`}
   function start(e){if(!isM()||!el().classList.contains('open'))return;const p=e.touches[0];d={y:p.clientY,x:p.clientX,t:performance.now(),base:off(st),drag:false,sc:el().scrollTop,last:p.clientY,lt:performance.now(),v:0}}
   function move(e){if(!d)return;const p=e.touches[0],dy=p.clientY-d.y;
-    if(!d.drag){if(Math.abs(dy)<6||Math.abs(p.clientX-d.x)>Math.abs(dy))return;
+    if(!d.drag){if(Math.abs(dy)<10||Math.abs(p.clientX-d.x)>Math.abs(dy))return;
       const canDrag=st==='half'||(el().scrollTop<=0&&dy>0);if(!canDrag){d=null;return}d.drag=true;d.y=p.clientY;}
     e.preventDefault();const dd=p.clientY-d.y;let y=d.base+dd;if(y<0)y=y/3;
     const now=performance.now();d.v=(p.clientY-d.last)/Math.max(1,now-d.lt);d.last=p.clientY;d.lt=now;
@@ -876,15 +894,15 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
   if(isM())closeInsp();if(a.dataset.libq)Pages.search(a.dataset.libq,{scope:'lib',mode:'forms'});else Pages.search(a.dataset.allq,{scope:'all',mode:'forms'})});
 
 /* нижние окна на телефоне: смахнуть вниз, чтобы закрыть (когда содержимое прокручено к началу) */
-(function(){let y0=null,x0=0,dy=0,drag=false;const sh=()=>$('#sheet'),m=()=>$('#modal');
+(function(){let y0=null,x0=0,t0=0,dy=0,drag=false;const sh=()=>$('#sheet'),m=()=>$('#modal');
   document.addEventListener('touchstart',e=>{const s=e.target.closest('#sheet');if(!s||!isM()||m().classList.contains('drop')||m().hidden)return;
     if(e.target.closest('input,textarea,select,.thgrid,.scal,.snav'))return;
-    y0=e.touches[0].clientY;x0=e.touches[0].clientX;dy=0;drag=false},{passive:true});
+    y0=e.touches[0].clientY;x0=e.touches[0].clientX;t0=performance.now();dy=0;drag=false},{passive:true});
   document.addEventListener('touchmove',e=>{if(y0==null)return;const s=sh(),d=e.touches[0].clientY-y0,dx=Math.abs(e.touches[0].clientX-x0);
-    if(!drag){if(d>8&&s.scrollTop<=0&&d>dx){drag=true;s.style.transition='none'}else if(d<-4||dx>12||s.scrollTop>0){y0=null;return}else return}
+    if(!drag){if(d>12&&s.scrollTop<=0&&d>dx){drag=true;s.style.transition='none'}else if(d<-4||dx>12||s.scrollTop>0){y0=null;return}else return}
     dy=Math.max(0,d);s.style.transform=`translateY(${dy}px)`;m().style.setProperty('--dim',Math.max(0,1-dy/400));if(e.cancelable)e.preventDefault()},{passive:false});
   document.addEventListener('touchend',()=>{if(y0==null)return;y0=null;const s=sh();if(!drag)return;drag=false;s.style.transition='';
-    if(dy>90){s.style.transform=`translateY(100%)`;setTimeout(()=>{s.style.transform='';closeModal()},180)}else s.style.transform='';m().style.removeProperty('--dim');dy=0});
+    s.style.transform='';if(dy>90||(dy>30&&dy/Math.max(1,performance.now()-t0)>.5))closeModal();m().style.removeProperty('--dim');dy=0});
 })();
 /* верхняя кнопка книги: в библиотеке и читалке показывает читаемое сочинение */
 function topLib(label){const b=$('#bookBtn'),l=$('#bookLabel');if(!b||!l)return;
