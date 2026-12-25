@@ -1293,3 +1293,11 @@ body.listening #backp{bottom:92px}
 .lst{display:flex;gap:6px;margin-left:auto}.lst .mini{width:44px;height:40px;font-size:20px;display:grid;place-items:center;padding:0}
 .lnav{max-width:820px}
 @media(max-width:820px){.lrd-pg{gap:12px!important}.lrd-pg .lhd{margin:0}.lbar{margin:0}.lbar .lsel{flex:1 1 0}.lbar .lsel>span{display:none}.lbar .lsel:has(+.lsel){flex-basis:100%}.lbar .lsel select{width:100%;text-overflow:ellipsis}}
+
+/* выбор главы: шапка с кнопкой «Книги» в цвете раздела Библии */
+.bkhd{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.bkback{flex:none;display:inline-flex;align-items:center;gap:2px;height:36px;padding:0 13px 0 7px;border-radius:999px;background:var(--gt);color:var(--gi);font:800 14px var(--ui);transition:transform .12s var(--ease),background .15s}
+.bkback svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.bkback:hover{background:color-mix(in srgb,var(--gc) 24%,var(--paper))}.bkback:active{transform:scale(.95)}
+.bkttl{min-width:0}.bkttl h3{margin:0!important;line-height:1.15}
+.bkttl small{display:flex;align-items:center;gap:6px;margin-top:3px;font:600 12.5px var(--ui);color:var(--mute)}.bkttl .gdot{width:7px;height:7px}

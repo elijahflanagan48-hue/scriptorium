@@ -582,7 +582,8 @@ function openModal(html,o){const m=$('#modal'),drop=!!(o&&o.drop)&&isM();
 })();
 const closeModal=()=>{const m=$('#modal');if(m.hidden)return;m.classList.remove('show');unlockScroll('modal');clearTimeout(m._t);m._t=setTimeout(()=>{if(!m.classList.contains('show'))m.hidden=true},m.classList.contains('drop')?380:230)};
 function bookSheet(sel){
-  if(sel){const b=BOOKS[BI[sel]];openModal(`<h3>${esc(b.ru)}</h3><div class="hint" style="margin:-8px 0 12px"><a href="#" id="back">← все книги</a></div><div class="nums g-${genreOf(b.id)}">`+Array.from({length:b.chapters},(_,i)=>`<button data-go="${b.id}.${i+1}" class="${cur.book===b.id&&cur.ch===i+1?'on':''}">${i+1}</button>`).join('')+'</div>',{drop:1});return}
+  if(sel){const b=BOOKS[BI[sel]];const g=genreOf(b.id),nc=b.chapters,w=nc%10===1&&nc%100!==11?'глава':[2,3,4].includes(nc%10)&&![12,13,14].includes(nc%100)?'главы':'глав';
+    openModal(`<div class="bkhd g-${g}"><button id="back" class="bkback" aria-label="Все книги"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg>Книги</button><div class="bkttl"><h3>${esc(b.ru)}</h3><small><i class="gdot"></i>${b.testament==='OT'?'Ветхий Завет':'Новый Завет'} · ${esc(GEN[g])} · ${nc} ${w}</small></div></div><div class="nums g-${g}">`+Array.from({length:b.chapters},(_,i)=>`<button data-go="${b.id}.${i+1}" class="${cur.book===b.id&&cur.ch===i+1?'on':''}">${i+1}</button>`).join('')+'</div>',{drop:1});return}
   let h=`<h3>Книги</h3><div class="pk">`;
   for(const t of ['OT','NT']){h+=`<h5>${t==='OT'?'Ветхий Завет':'Новый Завет'}</h5>`;
     for(const g of GORD){const bs=BOOKS.filter(b=>b.testament===t&&genreOf(b.id)===g);if(!bs.length)continue;
@@ -803,7 +804,7 @@ function bind(){
   $('#modal').onclick=e=>{
     if(e.target.id==='modal'){if(Date.now()-(window.__kbT||0)<800)return;if(e.target.classList.contains('kb')){try{document.activeElement.blur()}catch(x){}return}closeModal();return}
     const bk=e.target.closest('[data-bk]');if(bk){bookSheet(bk.dataset.bk);return}
-    if(e.target.id==='back'){e.preventDefault();bookSheet();return}
+    if(e.target.closest('#back')){e.preventDefault();bookSheet();return}
     const g=e.target.closest('[data-go]');if(g){const [b,c]=g.dataset.go.split('.');closeModal();go(b,+c);scrollTo(0,0);return}
     const lay=e.target.closest('[data-lay]');if(lay){S.layout=lay.dataset.lay;touchSettings();closeModal();render();return}
     const m=e.target.closest('[data-m]');if(m){const a=m.dataset.m;if(a==='texts')textsSheet();if(a==='view')readSheet();if(a==='data')dataSheet();if(a==='acc')accSheet();if(a==='hist'){closeModal();showSec('hist')}if(a==='theme')themeSheet();if(a==='settings'||a==='more'){closeModal();showSec('set')}if(a==='plans'){closeModal();showSec('plans')}return}
