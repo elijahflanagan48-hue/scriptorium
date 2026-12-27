@@ -1319,3 +1319,7 @@ button:active,[role=button]:active,summary:active,.res:active{transition-duratio
 /* выезжающие окна заранее вынесены на видеокарту */
 @media(max-width:820px),(pointer:coarse) and (max-height:500px){#inspector.open,#modal.show .sheet{will-change:transform}}
 @media(prefers-reduced-motion:reduce){#modal .sheet,#inspector{transition-duration:.01s!important}}
+
+/* переключатель «Ветхий / Новый» остаётся наверху, когда список книг прокручивают */
+#side .tst{position:sticky;top:-16px;z-index:3;max-width:none;margin:-16px -14px 6px;padding:14px 14px 10px;background:var(--paper)}
+html.ipad #side .tst{top:-18px;margin:-18px -16px 6px;padding:16px 16px 10px}

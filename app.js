@@ -306,6 +306,11 @@ function viewD(d){
 }
 
 /* ---------- sidebar ---------- */
+const sideY={};
+/* показать открытую книгу в списке. При запуске оформление может ещё грузиться, и список не прокручивается — тогда пробуем ещё раз */
+function sideMid(){const sd=$('#side'),on=$('.bk.on',sd);if(!on||sd.scrollHeight<=sd.clientHeight+4||getComputedStyle(sd).overflowY==='visible')return false;
+  sd.scrollTop+=on.getBoundingClientRect().top-sd.getBoundingClientRect().top-sd.clientHeight/3;return true}
+function sideShow(n){const sd=$('#side');if(sd._did||sd.scrollTop>0)return;if(sideMid())sd._did=1;else if(n<12)setTimeout(()=>sideShow(n+1),250)}
 function buildSide(){
   const side=$('#side');if(!side||!BOOKS)return;
   const curT=BOOKS[BI[cur.book]].testament;if(!sideT||sideT.from!==cur.book)sideT={t:(sideT&&sideT.manual)?sideT.t:curT,from:cur.book,manual:sideT&&sideT.manual&&sideT.t!==curT};
@@ -318,7 +323,7 @@ function buildSide(){
       (b.id===cur.book?`<div class="chs">`+Array.from({length:b.chapters},(_,i)=>`<button data-go="${b.id}.${i+1}" class="${cur.ch===i+1?'on':''}">${i+1}</button>`).join('')+`</div>`:'')).join('')+`</div>`;
   }
   side.innerHTML=h;
-  const on=$('.bk.on',side);if(on&&!side._did){side._did=1;on.scrollIntoView({block:'center'})}
+  if(!side._did)sideShow(0);
 }
 
 /* ---------- lexicon / popovers ---------- */
@@ -533,7 +538,10 @@ document.addEventListener('click',async e=>{
   if(t.closest('[data-kfront]')){kfront();return}
   const it=t.closest('[data-it]');if(it){INSP.tab=it.dataset.it;renderInsp();return}
   if(t.closest('#side')){
-    const st=t.closest('[data-st]');if(st){sideT={t:st.dataset.st,from:cur.book,manual:true};buildSide();return}
+    const st=t.closest('[data-st]');if(st){const sd=$('#side'),nt=st.dataset.st;if(sideT&&sideT.t===nt){sd.scrollTo({top:0,behavior:S.calm?'auto':'smooth'});return}
+      /* у каждого Завета своё место в списке; в первый раз — открытая книга или начало */
+      sideY[sideT?sideT.t:'']=sd.scrollTop;sideT={t:nt,from:cur.book,manual:true};buildSide();const on=$('.bk.on',sd);
+      if(sideY[nt]!=null)sd.scrollTop=sideY[nt];else{sd.scrollTop=0;if(on)sideMid()}return}
     const bk=t.closest('[data-bk]');if(bk){go(bk.dataset.bk,1);scrollTo(0,0);return}
     const g=t.closest('[data-go]');if(g){const [b,c]=g.dataset.go.split('.');go(b,+c);scrollTo(0,0);return}
   }
